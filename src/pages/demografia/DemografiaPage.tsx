@@ -1,67 +1,69 @@
 import './demografia.css';
 import { useMemo, useState } from 'react';
-import { Baby, Briefcase, Calendar, Clock, Gauge, HeartHandshake, MousePointerClick, Scale, TrendingUp, Users } from 'lucide-react';
+import { Calculator, Clock, Gauge, GraduationCap, MousePointerClick, Scale, TrendingUp, Users } from 'lucide-react';
+import { BulletChart, DumbbellChart } from '../../components/charts/AdvancedCharts';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
-import { DonutChart } from '../../components/charts/SvgCharts';
+import { EduPopover } from '../../components/charts/EduPopover';
+import { useCensusTable } from '../../hooks/useCensusQueries';
+import { useGeoParams } from '../../hooks/useGeoParams';
 import {
   computeDemografia,
   filterRowsByGeo,
-  fmtCompact,
   fmtDec,
   fmtInt,
   fmtPct,
+  getTerritoryMeta,
   sumColumns,
 } from '../../services/data/aggregator';
-import { useCensusTable } from '../../hooks/useCensusQueries';
 import { AGE_LABELS } from '../../services/data/types';
-import { useGeoParams } from '../../hooks/useGeoParams';
+import { PopulationPyramid } from './components/PopulationPyramid';
+import { buildDemografiaInsights } from './logic/demografiaInsights';
+
+const AGING_ZONES = [
+  { upTo: 30, label: 'Joven (<30)', opacity: 0.08 },
+  { upTo: 60, label: 'Transición (30–60)', opacity: 0.15 },
+  { upTo: 100, label: 'Envejecida (60+)', opacity: 0.24 },
+] as const;
+
+const DEP_ZONES = [
+  { upTo: 50, label: 'Baja (<50)', opacity: 0.08 },
+  { upTo: 65, label: 'Moderada (50–65)', opacity: 0.15 },
+  { upTo: 100, label: 'Alta (65+)', opacity: 0.24 },
+] as const;
 
 export default function DemografiaPage() {
   const { geo } = useGeoParams();
   const [mode, setMode] = useState<'pct' | 'abs'>('pct');
-  const qDem = useCensusTable('demografia');
 
-  const { A, NAT } = useMemo(() => {
+  const qDem = useCensusTable('demografia');
+  const qTer = useCensusTable('territorio');
+
+  const computed = useMemo(() => {
     const rows = qDem.data || [];
+    const terRows = qTer.data || [];
+    if (!rows.length) return null;
     const nat = computeDemografia(sumColumns(rows));
     const cur = computeDemografia(sumColumns(filterRowsByGeo(rows, geo)));
-    return { A: cur, NAT: nat };
-  }, [qDem.data, geo]);
+    const meta = getTerritoryMeta(terRows.length ? terRows : rows, geo);
+    const insights = buildDemografiaInsights(cur, nat, meta.name, !geo.ent);
+    return { cur, nat, meta, insights };
+  }, [qDem.data, qTer.data, geo]);
 
   if (qDem.isLoading) return <PageLoading />;
   if (qDem.error) return <PageError message={(qDem.error as Error).message} onRetry={() => qDem.refetch()} />;
+  if (!computed) return null;
 
+  const { cur, nat, meta, insights } = computed;
   const isPct = mode === 'pct';
-  const valsH = A.edadH.map((v) => (isPct ? (v / (A.total || 1)) * 100 : v));
-  const valsM = A.edadM.map((v) => (isPct ? (v / (A.total || 1)) * 100 : v));
-  const natH = NAT.edadH.map((v) => (v / (NAT.total || 1)) * 100);
-  const natM = NAT.edadM.map((v) => (v / (NAT.total || 1)) * 100);
-
-  const maxVal = Math.max(...valsH, ...valsM, ...(isPct ? [...natH, ...natM] : [0]), 1);
-  const svgW = 700;
-  const rowH = 24;
-  const topPad = 24;
-  const leftCenter = 314;
-  const rightCenter = 386;
-  const maxBarW = 245;
-  const svgH = topPad + 18 * rowH + 16;
-
-  const refPtsH: string[] = [];
-  const refPtsM: string[] = [];
-  for (let i = 17; i >= 0; i--) {
-    const y = topPad + (17 - i) * rowH + (rowH - 4) / 2;
-    refPtsH.push(`${leftCenter - (natH[i] / maxVal) * maxBarW},${y}`);
-    refPtsM.push(`${rightCenter + (natM[i] / maxVal) * maxBarW},${y}`);
-  }
 
   return (
-    <div className="grid-asymmetric">
+    <div className="grid-asymmetric dem-grid">
       <ChartPanel
         title="Pirámide de Población por Edad y Sexo"
-        description="18 grupos quinquenales (0–4 hasta 85+ años) · Pasa el cursor sobre cada barra."
+        description="18 grupos quinquenales agrupados en 3 etapas vitales · Pasa el cursor sobre cada barra."
         info={{
           title: 'Guía de la pirámide',
-          badge: `Modo: ${isPct ? 'Porcentaje (%)' : 'Absolutos'}`,
+          badge: insights.shapeLabel,
           visual: {
             kind: 'legend',
             items: [
@@ -74,12 +76,65 @@ export default function DemografiaPage() {
             ? 'Cada barra muestra el peso porcentual del grupo etario comparado contra la línea nacional.'
             : 'Muestra la cantidad exacta de personas por grupo de edad y sexo en el territorio.',
           steps: [
-            { icon: Users, title: 'Comparar sexos', text: 'Izquierda muestra hombres; derecha muestra mujeres por quinquenio.' },
-            { icon: TrendingUp, title: 'Leer la silueta', text: 'Base ancha = alta natalidad; centro ancho = bono demográfico.' },
+            { icon: Users, title: 'Leer las 3 bandas', text: 'Infancia (0–14), Edad Activa / Bono (15–64) y Adulto Mayor (65+).' },
+            { icon: TrendingUp, title: 'Grupo modal', text: 'El quinquenio resaltado en azul en el centro es el más numeroso.' },
             { icon: MousePointerClick, title: 'Inspeccionar barras', text: 'Pasa el cursor sobre cualquier barra para ver cifras exactas.' },
           ],
         }}
         allowSvgExport
+        extraTools={
+          <EduPopover title={`Lectura Demográfica · ${meta.name}`}>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <TrendingUp size={14} strokeWidth={2.2} />
+                <strong>Diagnóstico actual</strong>
+              </div>
+              <p>
+                El <mark>{fmtPct(cur.pctAdultos)}</mark> de la población se encuentra en{' '}
+                <strong>edad productiva (15–64 años)</strong>, lo que representa{' '}
+                <mark>{fmtDec(insights.supportRatio, 2)} personas activas</mark> por cada dependiente (0–14 o 65+).
+                La <strong>edad mediana</strong> es de <mark>{fmtDec(cur.edadMediana, 1)} años</mark> y el grupo
+                quinquenal más numeroso es <mark>{AGE_LABELS[cur.modalIdx]} años</mark>.
+              </p>
+            </div>
+
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <Calculator size={14} strokeWidth={2.2} />
+                <strong>¿Cómo se construye esta pirámide?</strong>
+              </div>
+              <p>
+                Se clasifica la población residente en <strong>18 cohortes quinquenales</strong> (de{' '}
+                <code>0–4</code> hasta <code>85+</code> años) separadas por sexo: <strong>hombres a la izquierda</strong>{' '}
+                y <strong>mujeres a la derecha</strong>. En modo porcentaje, cada barra se obtiene con:
+              </p>
+              <div className="edu-pop-formula">
+                (Población del grupo y sexo ÷ Población total) × 100
+              </div>
+            </div>
+
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <GraduationCap size={14} strokeWidth={2.2} />
+                <strong>Uso académico y en planificación pública</strong>
+              </div>
+              <ul className="edu-pop-list">
+                <li>
+                  <strong>Base (0–14 · {fmtPct(cur.pctJovenes)}):</strong> orienta la demanda de matrícula escolar,
+                  pediatría y espacios recreativos.
+                </li>
+                <li>
+                  <strong>Cuerpo (15–64 · {fmtPct(cur.pctAdultos)}):</strong> mide la fuerza laboral potencial y la
+                  ventana de <em>bono demográfico</em>.
+                </li>
+                <li>
+                  <strong>Cúspide (65+ · {fmtPct(cur.pctMayores)}):</strong> proyecta necesidades de seguridad social,
+                  pensiones y atención geriátrica.
+                </li>
+              </ul>
+            </div>
+          </EduPopover>
+        }
         headerRight={
           <div className="segmented">
             <button type="button" className={isPct ? 'active' : ''} onClick={() => setMode('pct')}>
@@ -91,218 +146,229 @@ export default function DemografiaPage() {
           </div>
         }
       >
-        <div className="pyramid-legend">
-          <span className="legend-dot">
-            <span className="swatch swatch-male" /> Hombres ({fmtPct(A.hombres / (A.total || 1))})
-          </span>
-          <span className="legend-dot">
-            <span className="swatch swatch-female" /> Mujeres ({fmtPct(A.mujeres / (A.total || 1))})
-          </span>
-          {isPct && (
-            <span className="legend-dot">
-              <span className="swatch-dashed" /> Promedio Nacional
-            </span>
-          )}
-        </div>
+        <PopulationPyramid cur={cur} nat={nat} mode={mode} isNational={!geo.ent} />
 
-        <svg className="pyramid-svg" viewBox={`0 0 ${svgW} ${svgH}`}>
-          <text x={leftCenter - 8} y="14" textAnchor="end" fontSize="11" fontWeight="800" fill="var(--male-color)">
-            HOMBRES
-          </text>
-          <text x="350" y="14" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--ink-tertiary)">
-            EDAD
-          </text>
-          <text x={rightCenter + 8} y="14" textAnchor="start" fontSize="11" fontWeight="800" fill="var(--female-color)">
-            MUJERES
-          </text>
-          {Array.from({ length: 18 }, (_, idx) => 17 - idx).map((i) => {
-            const y = topPad + (17 - i) * rowH;
-            const wH = (valsH[i] / maxVal) * maxBarW;
-            const wM = (valsM[i] / maxVal) * maxBarW;
-            const lblH = isPct ? `${valsH[i].toFixed(1)}%` : fmtCompact(A.edadH[i]);
-            const lblM = isPct ? `${valsM[i].toFixed(1)}%` : fmtCompact(A.edadM[i]);
-            return (
-              <g key={AGE_LABELS[i]}>
-                <text x={leftCenter - wH - 6} y={y + 12} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fontWeight="500" fill="var(--ink-secondary)">
-                  {lblH}
-                </text>
-                <rect className="pyr-bar" x={leftCenter - wH} y={y} width={wH} height={rowH - 4} rx="2.5" fill="var(--male-color)">
-                  <title>{`Hombres ${AGE_LABELS[i]}: ${fmtInt(A.edadH[i])} (${fmtPct(A.edadH[i] / (A.total || 1))})`}</title>
-                </rect>
-                <text x="350" y={y + 12.5} textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="11" fill="var(--ink-secondary)">
-                  {AGE_LABELS[i]}
-                </text>
-                <rect className="pyr-bar" x={rightCenter} y={y} width={wM} height={rowH - 4} rx="2.5" fill="var(--female-color)">
-                  <title>{`Mujeres ${AGE_LABELS[i]}: ${fmtInt(A.edadM[i])} (${fmtPct(A.edadM[i] / (A.total || 1))})`}</title>
-                </rect>
-                <text x={rightCenter + wM + 6} y={y + 12} textAnchor="start" fontFamily="IBM Plex Mono" fontSize="9.5" fontWeight="500" fill="var(--ink-secondary)">
-                  {lblM}
-                </text>
-              </g>
-            );
-          })}
-          {isPct && (
-            <>
-              <polyline fill="none" stroke="var(--ink-primary)" strokeWidth="1.6" strokeDasharray="4 3" points={refPtsH.join(' ')} />
-              <polyline fill="none" stroke="var(--ink-primary)" strokeWidth="1.6" strokeDasharray="4 3" points={refPtsM.join(' ')} />
-            </>
-          )}
-        </svg>
-
-        <div className="stat-ledger no-bottom cols-4 u-mt-10">
-          <div className="ledger-item"><span className="ledger-lbl">Total Población</span><span className="ledger-val">{fmtInt(A.total)}</span></div>
-          <div className="ledger-item"><span className="ledger-lbl">Grupo Modal</span><span className="ledger-val">{AGE_LABELS[A.modalIdx]} años</span></div>
-          <div className="ledger-item"><span className="ledger-lbl">Jóvenes (0–14)</span><span className="ledger-val">{fmtPct(A.pctJovenes)}</span></div>
-          <div className="ledger-item"><span className="ledger-lbl">Adulto Mayor (65+)</span><span className="ledger-val">{fmtPct(A.pctMayores)}</span></div>
+        <div className="stat-ledger no-bottom cols-4 u-mt-8">
+          <div className="ledger-item">
+            <span className="ledger-lbl">Edad Mediana</span>
+            <span className="ledger-val">{fmtDec(cur.edadMediana, 1)} años</span>
+          </div>
+          <div className="ledger-item">
+            <span className="ledger-lbl">Grupo Modal</span>
+            <span className="ledger-val">{AGE_LABELS[cur.modalIdx]} años</span>
+          </div>
+          <div className="ledger-item">
+            <span className="ledger-lbl">Masculinidad</span>
+            <span className="ledger-val">{fmtDec(cur.indiceMasculinidad, 1)} <small>H/100M</small></span>
+          </div>
+          <div className="ledger-item" title="Mujeres entre 15 y 49 años sobre el total femenino">
+            <span className="ledger-lbl">Mujeres 15–49</span>
+            <span className="ledger-val">{fmtPct(cur.pctMujeresFertiles)}</span>
+          </div>
         </div>
       </ChartPanel>
 
       <div className="stack dem-right-stack">
         <ChartPanel
-          title="Composición por Sexo"
-          description="Relación hombres / mujeres en el territorio."
+          title="Termómetro Demográfico"
+          description="Posición frente a umbrales internacionales y promedio nacional (|)."
           info={{
-            title: 'Composición por Sexo',
-            badge: `Base: ${fmtCompact(A.total)}`,
-            visual: {
-              kind: 'legend',
-              items: [
-                { label: 'Hombres', color: 'var(--male-color)' },
-                { label: 'Mujeres', color: 'var(--female-color)' },
-              ],
-            },
-            summary: 'Resume el equilibrio entre hombres y mujeres junto con la edad mediana y dependencia.',
+            title: 'Bullet Charts Demográficos',
+            badge: '2 índices clave',
+            summary: 'Las zonas grises de fondo marcan umbrales demográficos; la línea vertical indica el promedio nacional.',
             steps: [
-              { icon: Scale, title: 'Masculinidad', text: 'Valores > 100 indican mayoría masculina; < 100 mayoría femenina.' },
-              { icon: Calendar, title: 'Edad Mediana', text: 'Edad que divide a la población en dos mitades iguales.' },
+              { icon: Clock, title: 'Envejecimiento', text: 'Adultos mayores (65+) por cada 100 niños (0–14).' },
+              { icon: Gauge, title: 'Razón de Dependencia', text: 'Personas en edades dependientes por cada 100 en edad productiva (15–64).' },
             ],
             formula: {
-              label: 'Índice de Masculinidad',
-              expr: '(Hombres ÷ Mujeres) × 100',
+              label: 'Relación de Soporte',
+              expr: `1 dependiente por cada ${fmtDec(insights.supportRatio, 2)} personas activas`,
             },
           }}
-          allowSvgExport
+          allowPrint
+          extraTools={
+            <EduPopover title={`Lectura del Termómetro · ${meta.name}`}>
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <Gauge size={14} strokeWidth={2.2} />
+                  <strong>Diagnóstico de presión demográfica</strong>
+                </div>
+                <p>
+                  En {meta.name} hay <mark>{fmtDec(cur.indiceEnvejecimiento, 1)} adultos mayores</mark> por cada 100
+                  niños y jóvenes (etapa <strong>{insights.agingStage}</strong>) y una razón de dependencia de{' '}
+                  <mark>{fmtDec(cur.razonDependencia, 1)}%</mark> (<mark>{fmtDec(cur.depJuvenil, 1)}%</mark> juvenil y{' '}
+                  <mark>{fmtDec(cur.depVejez, 1)}%</mark> de vejez), lo que equivale a{' '}
+                  <mark>{fmtDec(insights.supportRatio, 2)} personas activas</mark> por cada dependiente.
+                </p>
+              </div>
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <Calculator size={14} strokeWidth={2.2} />
+                  <strong>Fórmulas de cálculo</strong>
+                </div>
+                <div className="edu-pop-formula">
+                  Envejecimiento = (Pob. 65+ ÷ Pob. 0–14) × 100
+                </div>
+                <div className="edu-pop-formula">
+                  Dependencia = ((Pob. 0–14 + Pob. 65+) ÷ Pob. 15–64) × 100
+                </div>
+              </div>
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <GraduationCap size={14} strokeWidth={2.2} />
+                  <strong>Umbrales internacionales y planificación</strong>
+                </div>
+                <p>
+                  Una dependencia inferior a <strong>60%</strong> indica ventana favorable para el ahorro y la inversión
+                  productiva; cuando el envejecimiento supera <strong>60 adultos mayores por cada 100 menores</strong>,
+                  crece la prioridad de financiamiento previsional y salud crónica.
+                </p>
+              </div>
+            </EduPopover>
+          }
         >
-          <div className="donut-wrap">
-            <DonutChart
-              segments={[
-                { label: 'Hombres', value: A.hombres, color: 'var(--male-color)' },
-                { label: 'Mujeres', value: A.mujeres, color: 'var(--female-color)' },
-              ]}
-              centerTop={fmtDec(A.indiceMasculinidad, 1)}
-              centerBottom="H / 100 M"
+          <div className="bullet-list">
+            <BulletChart
+              title="Índice de Envejecimiento"
+              value={cur.indiceEnvejecimiento}
+              valueFormatted={`${fmtDec(cur.indiceEnvejecimiento, 1)} /100`}
+              target={nat.indiceEnvejecimiento}
+              max={100}
+              zones={AGING_ZONES}
+              barColor="var(--female-color)"
+              stageBadge={insights.agingStage}
             />
-            <div className="donut-legend">
-              <div className="hbar-head">
-                <span><span className="swatch swatch-male" /> Hombres</span>
-                <span className="hbar-nums">{fmtInt(A.hombres)} ({fmtPct(A.hombres / (A.total || 1))})</span>
-              </div>
-              <div className="hbar-head">
-                <span><span className="swatch swatch-female" /> Mujeres</span>
-                <span className="hbar-nums">{fmtInt(A.mujeres)} ({fmtPct(A.mujeres / (A.total || 1))})</span>
-              </div>
-              <div className="stat-ledger no-bottom u-mt-6">
-                <div className="ledger-item"><span className="ledger-lbl">Edad Mediana</span><span className="ledger-val">{fmtDec(A.edadMediana, 1)} años</span></div>
-                <div className="ledger-item"><span className="ledger-lbl">Dependencia</span><span className="ledger-val">{fmtDec(A.razonDependencia, 1)}</span></div>
-              </div>
-            </div>
+            <BulletChart
+              title="Razón de Dependencia Total"
+              value={cur.razonDependencia}
+              valueFormatted={`${fmtDec(cur.razonDependencia, 1)}%`}
+              target={nat.razonDependencia}
+              max={100}
+              zones={DEP_ZONES}
+              barColor="var(--accent-ink)"
+              stageBadge={insights.depStage}
+            />
           </div>
-        </ChartPanel>
 
-        <ChartPanel
-          title="Grandes Grupos Etarios"
-          description="Estructura joven, activa y adulto mayor."
-          info={{
-            title: 'Grandes Grupos Etarios',
-            badge: '3 bloques',
-            visual: {
-              kind: 'legend',
-              items: [
-                { label: '0–14 años', color: '#397DC2' },
-                { label: '15–64 años', color: 'var(--male-color)' },
-                { label: '65+ años', color: 'var(--female-color)' },
-              ],
-            },
-            summary: 'Agrupa los 18 quinquenios en tres grandes etapas funcionales de la vida.',
-            steps: [
-              { icon: Baby, title: 'Infancia (0–14)', text: 'Demanda escolar, pediátrica y recreativa.' },
-              { icon: Briefcase, title: 'Edad activa (15–64)', text: 'Fuerza potencial de trabajo y producción.' },
-              { icon: HeartHandshake, title: 'Adulto mayor (65+)', text: 'Población en etapa de retiro y cuidados.' },
-            ],
-          }}
-        >
-          <div className="stacked-bar u-mb-12">
-            <div className="stacked-seg" style={{ width: `${A.pctJovenes * 100}%`, background: '#397DC2' }} title={`0–14 años: ${fmtPct(A.pctJovenes)}`} />
-            <div className="stacked-seg" style={{ width: `${A.pctAdultos * 100}%`, background: 'var(--male-color)' }} title={`15–64 años: ${fmtPct(A.pctAdultos)}`} />
-            <div className="stacked-seg" style={{ width: `${A.pctMayores * 100}%`, background: 'var(--female-color)' }} title={`65+ años: ${fmtPct(A.pctMayores)}`} />
-          </div>
-          <div className="hbar-list">
-            <div className="hbar-head"><span><span className="swatch swatch-youth" /> <strong>0–14 años</strong> (Infancia)</span><span className="hbar-nums">{fmtPct(A.pctJovenes)}</span></div>
-            <div className="hbar-head"><span><span className="swatch swatch-male" /> <strong>15–64 años</strong> (Edad activa)</span><span className="hbar-nums">{fmtPct(A.pctAdultos)}</span></div>
-            <div className="hbar-head"><span><span className="swatch swatch-female" /> <strong>65 y más</strong> (Adulto mayor)</span><span className="hbar-nums">{fmtPct(A.pctMayores)}</span></div>
-          </div>
-        </ChartPanel>
-
-        <ChartPanel
-          title="Indicadores Demográficos Avanzados"
-          description="Índices derivados de la estructura por edad y sexo."
-          info={{
-            title: 'Indicadores Avanzados',
-            badge: '4 índices',
-            summary: 'Índices estadísticos derivados directamente de los 18 grupos quinquenales.',
-            steps: [
-              { icon: Clock, title: 'Envejecimiento', text: 'Adultos mayores (65+) por cada 100 niños menores de 15 años.' },
-              { icon: Gauge, title: 'Dependencia', text: 'Carga potencial de jóvenes y mayores sobre la población 15–64.' },
-              { icon: Users, title: 'Masculinidad por etapa', text: 'La línea vertical marca la paridad exacta (100 H / 100 M).' },
-            ],
-            formula: {
-              label: 'Razón de Dependencia',
-              expr: '[(Pob. 0–14 + Pob. 65+) ÷ Pob. 15–64] × 100',
-            },
-          }}
-        >
-          <div className="stat-ledger no-top cols-4">
-            <div className="ledger-item" title="Adultos mayores (65+) por cada 100 menores de 15 años">
-              <span className="ledger-lbl">Envejecimiento</span>
-              <span className="ledger-val">{fmtDec(A.indiceEnvejecimiento, 1)}</span>
-              <span className="ledger-sub">65+ / 100 (0–14)</span>
-            </div>
-            <div className="ledger-item" title="Mujeres entre 15 y 49 años sobre el total femenino">
-              <span className="ledger-lbl">Edad Fértil</span>
-              <span className="ledger-val">{fmtPct(A.pctMujeresFertiles)}</span>
-              <span className="ledger-sub">{fmtInt(A.mujeresFertiles)}</span>
-            </div>
+          <div className="stat-ledger no-bottom cols-3 u-mt-10">
             <div className="ledger-item">
               <span className="ledger-lbl">Dep. Juvenil</span>
-              <span className="ledger-val">{fmtDec(A.depJuvenil, 1)}</span>
+              <span className="ledger-val">{fmtDec(cur.depJuvenil, 1)}%</span>
               <span className="ledger-sub">0–14 / 15–64</span>
             </div>
             <div className="ledger-item">
               <span className="ledger-lbl">Dep. Vejez</span>
-              <span className="ledger-val">{fmtDec(A.depVejez, 1)}</span>
+              <span className="ledger-val">{fmtDec(cur.depVejez, 1)}%</span>
               <span className="ledger-sub">65+ / 15–64</span>
             </div>
-          </div>
-          <div className="hbar-list">
-            <div className="hbar-head u-mb-2">
-              <span className="ledger-lbl">Índice de Masculinidad por Etapa (H / 100 M)</span>
+            <div className="ledger-item">
+              <span className="ledger-lbl">Soporte Activo</span>
+              <span className="ledger-val">{fmtDec(insights.supportRatio, 2)}×</span>
+              <span className="ledger-sub">activos / dep.</span>
             </div>
-            {[
-              { lbl: '0–14 años', v: A.imJovenes, c: '#397DC2' },
-              { lbl: '15–64 años', v: A.imAdultos, c: 'var(--male-color)' },
-              { lbl: '65 y más', v: A.imMayores, c: 'var(--female-color)' },
-            ].map((row) => (
-              <div key={row.lbl} className="hbar-item">
-                <div className="hbar-head">
-                  <span className="hbar-label">{row.lbl}</span>
-                  <span className="hbar-nums"><strong>{fmtDec(row.v, 1)}</strong> H / 100 M</span>
+          </div>
+        </ChartPanel>
+
+        <ChartPanel
+          title="Equilibrio por Sexo en el Ciclo Vital"
+          description="Brecha Hombres vs Mujeres en 6 etapas vitales (puntos porcentuales)."
+          info={{
+            title: 'Dumbbell Plot por Ciclo Vital',
+            badge: '6 etapas',
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Hombres (%)', color: 'var(--male-color)' },
+                { label: 'Mujeres (%)', color: 'var(--female-color)' },
+                { label: 'Paridad 50%', color: 'var(--ink-secondary)', dashed: true },
+              ],
+            },
+            summary: 'Muestra en qué etapa de la vida se invierte la mayoría masculina a femenina.',
+            steps: [
+              { icon: Scale, title: 'Leer la distancia', text: 'Cuanto más separados los puntos, mayor es la brecha de género en esa etapa.' },
+              { icon: Users, title: 'Longevidad femenina', text: 'En 65+ suele abrirse la brecha hacia la derecha (mayor esperanza de vida femenina).' },
+            ],
+          }}
+          allowSvgExport
+          extraTools={
+            <EduPopover title={`Lectura de Equilibrio por Sexo · ${meta.name}`} placement="up">
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <Scale size={14} strokeWidth={2.2} />
+                  <strong>Diagnóstico por ciclo vital</strong>
                 </div>
-                <div className="bar-track bar-track-sm">
-                  <div className="bar-fill" style={{ width: `${Math.min(100, (row.v / 120) * 100)}%`, background: row.c }} />
-                  <div className="bar-ref-line" style={{ left: `${(100 / 120) * 100}%` }} title="Paridad 100 H / 100 M" />
+                <p>
+                  {meta.name} registra un índice de masculinidad de <mark>{fmtDec(cur.indiceMasculinidad, 1)} H/100M</mark>,
+                  con una brecha neta de <mark>+{fmtInt(Math.abs(cur.mujeres - cur.hombres))}</mark>{' '}
+                  {cur.mujeres >= cur.hombres ? 'mujeres' : 'hombres'} en el total territorial.{' '}
+                  {(() => {
+                    const flip = insights.lifeStageDumbbell.find((r) => r.bVal > r.aVal);
+                    const senior = insights.lifeStageDumbbell[insights.lifeStageDumbbell.length - 1];
+                    return flip
+                      ? <>El cruce hacia mayoría femenina ocurre en <strong>{flip.label} ({flip.sub})</strong> y alcanza su mayor amplitud en <strong>{senior.label}</strong> con <mark>{senior.bVal.toFixed(1)}%</mark> mujeres frente a <mark>{senior.aVal.toFixed(1)}%</mark> hombres.</>
+                      : <>La población masculina se mantiene mayoritaria a lo largo de todas las etapas vitales del territorio.</>;
+                  })()}
+                </p>
+              </div>
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <Calculator size={14} strokeWidth={2.2} />
+                  <strong>¿Cómo se calcula cada etapa?</strong>
+                </div>
+                <p>
+                  Se agrupan los 18 quinquenios en <strong>6 etapas vitales</strong> y se compara el peso porcentual de
+                  hombres y mujeres respecto al total de cada etapa, tomando <code>50%</code> como eje de paridad:
+                </p>
+                <div className="edu-pop-formula">
+                  Brecha (pp) = % Hombres en etapa − % Mujeres en etapa
                 </div>
               </div>
-            ))}
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <GraduationCap size={14} strokeWidth={2.2} />
+                  <strong>Interpretación demográfica</strong>
+                </div>
+                <p>
+                  En infancia suele observarse una ligera mayoría masculina por razón biológica al nacer (~105 varones por
+                  cada 100 niñas), mientras que a partir de la adultez y especialmente en <strong>65+</strong> se impone
+                  la mayor esperanza de vida femenina (<em>feminización de la vejez</em>).
+                </p>
+              </div>
+            </EduPopover>
+          }
+        >
+          <DumbbellChart
+            rows={insights.lifeStageDumbbell}
+            min={42}
+            max={58}
+            aLabel="Hombres"
+            bLabel="Mujeres"
+            refLine={50}
+            refLabel="Paridad 50%"
+          />
+          <div className="stat-ledger no-bottom cols-3 u-mt-6">
+            <div className="ledger-item">
+              <span className="ledger-lbl">Total Hombres</span>
+              <span className="ledger-val">{fmtInt(cur.hombres)}</span>
+              <span className="ledger-sub">{fmtPct(cur.hombres / (cur.total || 1))} del total</span>
+            </div>
+            <div className="ledger-item">
+              <span className="ledger-lbl">Total Mujeres</span>
+              <span className="ledger-val">{fmtInt(cur.mujeres)}</span>
+              <span className="ledger-sub">{fmtPct(cur.mujeres / (cur.total || 1))} del total</span>
+            </div>
+            <div className="ledger-item">
+              <span className="ledger-lbl">Brecha Neta</span>
+              <span
+                className="ledger-val"
+                style={{ color: cur.mujeres >= cur.hombres ? 'var(--female-color)' : 'var(--male-color)' }}
+              >
+                +{fmtInt(Math.abs(cur.mujeres - cur.hombres))}
+              </span>
+              <span className="ledger-sub">
+                {cur.mujeres >= cur.hombres ? 'mujeres más' : 'hombres más'}
+              </span>
+            </div>
           </div>
         </ChartPanel>
       </div>

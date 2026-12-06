@@ -1,23 +1,59 @@
-/* Pirámide Poblacional */
-.pyramid-legend {
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 12px;
-  color: var(--ink-secondary);
-  margin-bottom: 6px;
+/* Layout balanceado en altura entre la Pirámide y la columna derecha */
+.dem-grid {
+  align-items: stretch;
 }
-.legend-dot { display: inline-flex; align-items: center; gap: 6px; }
-.swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
-.swatch-dashed { width: 15px; height: 0; border-top: 2px dashed var(--ink-primary); display: inline-block; }
+.dem-right-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+.dem-right-stack > .chart-panel:last-child {
+  flex: 1;
+}
+.dem-right-stack > .chart-panel:last-child .panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.dem-right-stack > .chart-panel:last-child .adv-chart-wrap {
+  flex: 1;
+  justify-content: center;
+}
+.dem-right-stack > .chart-panel:last-child .stat-ledger.no-bottom {
+  margin-top: auto;
+}
+
+/* Pirámide Poblacional y Divisores de Etapa Vital */
 .pyramid-svg {
   width: 100%;
   flex: 1;
-  max-height: clamp(240px, calc(100vh - 365px), 520px);
+  max-height: clamp(280px, calc(100vh - 355px), 520px);
   height: auto;
   display: block;
   margin: auto;
 }
-.pyr-bar { cursor: pointer; transition: opacity 100ms ease; }
+.pyramid-legend {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+.pyr-bar { transition: opacity 140ms ease; cursor: pointer; }
 .pyr-bar:hover { opacity: 0.78; }
 
+.pyr-stage-tag {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  fill: var(--ink-tertiary);
+}
+.pyr-stage-pct {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: var(--ink-secondary);
+}

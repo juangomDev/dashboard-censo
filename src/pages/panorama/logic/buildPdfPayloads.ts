@@ -151,6 +151,7 @@ export function buildFichaPdfPayload(params: {
 
   return {
     bannerUrl: APP_CONFIG.bannerUrl,
+    bannerRightUrl: APP_CONFIG.bannerRightUrl,
     watermarkUrl: APP_CONFIG.watermarkUrl,
     generatedAt: formatNowEsVe(),
     fileSlug: slugify(displayName, 'Venezuela'),
@@ -263,6 +264,7 @@ export function buildRankingPdfPayload(params: {
 
   return {
     bannerUrl: APP_CONFIG.bannerUrl,
+    bannerRightUrl: APP_CONFIG.bannerRightUrl,
     watermarkUrl: APP_CONFIG.watermarkUrl,
     generatedAt: formatNowEsVe(),
     fileSlug: slugify(`${rankTitle}_${metricCfg.short}`, 'Ranking'),

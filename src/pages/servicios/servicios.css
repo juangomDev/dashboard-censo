@@ -1,1 +1,149 @@
-/* Estilos exclusivos de la página Servicios Básicos */
+.srv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.srv-row-top {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.srv-row-bot {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.srv-row-bot > .chart-panel .panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.srv-row-bot > .chart-panel .stat-ledger.no-bottom {
+  margin-top: auto;
+}
+
+.srv-map-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.srv-radar-svg {
+  width: 100%;
+  max-width: 390px;
+  max-height: 315px;
+  height: auto;
+  display: block;
+  margin: auto;
+}
+
+.heatmap-wrap {
+  flex: 1;
+  overflow-y: auto;
+  max-height: clamp(320px, calc(100vh - 300px), 480px);
+}
+.heatmap-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-size: 11.5px;
+}
+.heatmap-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper-sheet);
+  padding: 5px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-tertiary);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  border-bottom: 1px solid var(--hairline);
+}
+.heatmap-table th:first-child {
+  text-align: left;
+  padding-left: 6px;
+}
+.heatmap-table th.is-sort {
+  color: var(--accent-ink);
+}
+.heatmap-table tbody tr {
+  cursor: pointer;
+}
+.heatmap-table tbody tr:hover td:first-child {
+  color: var(--accent-ink);
+}
+.heatmap-name {
+  padding: 4.5px 6px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  max-width: 138px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heatmap-cell {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4.5px 4px;
+  border-radius: 4px;
+  transition: filter 120ms ease;
+}
+.heatmap-table tbody tr:hover .heatmap-cell {
+  filter: brightness(0.93);
+}
+.heatmap-avg {
+  font-weight: 800;
+}
+.heatmap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+  font-size: 10.5px;
+  color: var(--ink-tertiary);
+  flex-wrap: wrap;
+}
+.heatmap-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Continuidad del Servicio (Columnas Agrupadas Agua vs Basura) */
+.srv-grouped-svg {
+  width: 100%;
+  height: auto;
+  flex: 1;
+  display: block;
+  margin: auto 0;
+}
+.srv-mod-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 1080px) {
+  .srv-row-top,
+  .srv-row-bot {
+    grid-template-columns: 1fr;
+  }
+}

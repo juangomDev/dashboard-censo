@@ -12,6 +12,7 @@ export interface RankingPdfRow {
 
 export interface RankingPdfData {
   bannerUrl: string;
+  bannerRightUrl?: string;
   watermarkUrl?: string;
   generatedAt: string;
   fileSlug: string;

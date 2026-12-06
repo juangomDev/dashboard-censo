@@ -20,7 +20,7 @@ export function DonutChart({
   centerBottom: string;
 }) {
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  const r = 56;
+  const r = 58;
   const cx = 75;
   const cy = 75;
   const circ = 2 * Math.PI * r;
@@ -28,7 +28,7 @@ export function DonutChart({
 
   return (
     <svg className="donut-svg" viewBox="0 0 150 150">
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--paper-well)" strokeWidth="20" />
+      <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--paper-well)" strokeWidth="15" />
       {segments.map((seg) => {
         const frac = seg.value / total;
         const len = frac * circ;
@@ -42,7 +42,7 @@ export function DonutChart({
             r={r}
             fill="none"
             stroke={seg.color}
-            strokeWidth="20"
+            strokeWidth="15"
             strokeDasharray={`${len} ${circ - len}`}
             strokeDashoffset={-curOffset}
             transform={`rotate(-90 ${cx} ${cy})`}
@@ -52,7 +52,7 @@ export function DonutChart({
           </circle>
         );
       })}
-      <text x={cx} y={cy - 2} textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="16" fontWeight="700" fill="var(--ink-primary)">
+      <text x={cx} y={cy - 1} textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="16" fontWeight="700" fill="var(--ink-primary)">
         {centerTop}
       </text>
       <text x={cx} y={cy + 14} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--ink-tertiary)">
@@ -102,24 +102,29 @@ export function HistogramChart({
   values,
   color = 'var(--accent-ink)',
   totalForPct,
+  highlightModal = false,
+  className = 'hist-svg',
 }: {
   labels: string[];
   values: number[];
   color?: string;
   totalForPct?: number;
+  highlightModal?: boolean;
+  className?: string;
 }) {
   const maxV = Math.max(...values, 1);
-  const w = 440;
-  const h = 190;
-  const padL = 12;
-  const padR = 12;
+  const modalIdx = values.reduce((best, v, i) => (v > values[best] ? i : best), 0);
+  const w = 520;
+  const h = 210;
+  const padL = 8;
+  const padR = 8;
   const padT = 26;
   const padB = 34;
   const plotH = h - padT - padB;
   const colW = (w - padL - padR) / Math.max(labels.length, 1);
 
   return (
-    <svg className="hist-svg" viewBox={`0 0 ${w} ${h}`}>
+    <svg className={className} viewBox={`0 0 ${w} ${h}`}>
       <line x1={padL} y1={padT + plotH} x2={w - padR} y2={padT + plotH} stroke="var(--hairline-strong)" strokeWidth="1" />
       {values.map((v, i) => {
         const bh = (v / maxV) * plotH;
@@ -127,14 +132,31 @@ export function HistogramChart({
         const bw = colW - 16;
         const y = padT + (plotH - bh);
         const pct = totalForPct ? fmtPct(v / totalForPct) : '';
+        const isModal = highlightModal && i === modalIdx;
+        const fill = highlightModal ? (isModal ? color : '#7AA0C7') : color;
         return (
           <g key={labels[i]} className="u-pointer">
-            <title>{`${labels[i]}: ${fmtInt(v)} (${pct})`}</title>
-            <rect x={x} y={y} width={bw} height={bh} rx="4" fill={color} />
-            <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="10.5" fontWeight="600" fill="var(--ink-secondary)">
+            <title>{`${labels[i]}: ${fmtInt(v)} (${pct})${isModal ? ' · Moda' : ''}`}</title>
+            <rect x={x} y={y} width={bw} height={bh} rx="4" fill={fill} />
+            <text
+              x={x + bw / 2}
+              y={y - 6}
+              textAnchor="middle"
+              fontFamily="IBM Plex Mono"
+              fontSize="10.5"
+              fontWeight={isModal ? '800' : '600'}
+              fill={isModal ? 'var(--accent-ink)' : 'var(--ink-secondary)'}
+            >
               {pct}
             </text>
-            <text x={x + bw / 2} y={h - 12} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--ink-secondary)">
+            <text
+              x={x + bw / 2}
+              y={h - 12}
+              textAnchor="middle"
+              fontSize="11"
+              fontWeight={isModal ? '800' : '600'}
+              fill={isModal ? 'var(--ink-primary)' : 'var(--ink-secondary)'}
+            >
               {labels[i]}
             </text>
           </g>

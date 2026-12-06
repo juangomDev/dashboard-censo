@@ -1,1 +1,28 @@
-/* Estilos exclusivos de la página Datos Crudos */
+.datos-dim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.spark-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 56px;
+}
+.spark-track {
+  width: 56px;
+  height: 3.5px;
+  border-radius: 999px;
+  background: var(--paper-well);
+  overflow: hidden;
+}
+.spark-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-ink);
+}

@@ -1,7 +1,8 @@
 import './analisis.css';
 import { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, CircleDot, MousePointerClick, ScatterChart } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Calculator, CircleDot, GraduationCap, MousePointerClick, ScatterChart, TrendingUp } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
+import { EduPopover } from '../../components/charts/EduPopover';
 import {
   computeDemografia,
   computeServiciosRates,
@@ -16,7 +17,23 @@ import { useCensusTable } from '../../hooks/useCensusQueries';
 import { useGeoParams } from '../../hooks/useGeoParams';
 import type { GeoFilter, GeoRowBase } from '../../services/data/types';
 
-type AxisKey = 'internet' | 'univ' | 'alfa15' | 'agua' | 'elec' | 'gas' | 'edad' | 'ocup';
+type AxisKey =
+  | 'internet'
+  | 'univ'
+  | 'alfa15'
+  | 'agua'
+  | 'elec'
+  | 'gas'
+  | 'basura'
+  | 'excretas'
+  | 'edad'
+  | 'envej'
+  | 'ocup'
+  | 'persHogar'
+  | 'movil'
+  | 'nevera';
+
+type GapFilter = 'all' | 'pos' | 'neg';
 
 const AXES: Record<AxisKey, { label: string; short: string; unit: string }> = {
   internet: { label: 'Hogares con Internet (%)', short: 'Internet', unit: '%' },
@@ -25,14 +42,64 @@ const AXES: Record<AxisKey, { label: string; short: string; unit: string }> = {
   agua: { label: 'Cobertura de Agua (%)', short: 'Agua', unit: '%' },
   elec: { label: 'Servicio Eléctrico (%)', short: 'Electricidad', unit: '%' },
   gas: { label: 'Gas Directo (%)', short: 'Gas Directo', unit: '%' },
-  edad: { label: 'Edad Mediana (años)', short: 'Edad Mediana', unit: ' años' },
+  basura: { label: 'Recolección de Basura (%)', short: 'Basura', unit: '%' },
+  excretas: { label: 'Red de Excretas (%)', short: 'Excretas', unit: '%' },
+  edad: { label: 'Edad Mediana (años)', short: 'Edad Mediana', unit: ' a.' },
+  envej: { label: 'Índice de Envejecimiento (/100)', short: 'Envejecimiento', unit: '' },
   ocup: { label: 'Viviendas Ocupadas (%)', short: 'Ocupación', unit: '%' },
+  persHogar: { label: 'Personas por Hogar', short: 'Pers./Hogar', unit: '' },
+  movil: { label: 'Teléfono Móvil (%)', short: 'Móvil', unit: '%' },
+  nevera: { label: 'Hogares con Nevera (%)', short: 'Nevera', unit: '%' },
 };
+
+const PRESETS: Array<{ label: string; x: AxisKey; y: AxisKey }> = [
+  { label: 'Internet vs Universidades', x: 'internet', y: 'univ' },
+  { label: 'Agua vs Electricidad', x: 'agua', y: 'elec' },
+  { label: 'Edad Mediana vs Ocupación', x: 'edad', y: 'ocup' },
+  { label: 'Gas vs Internet', x: 'gas', y: 'internet' },
+];
+
+const GAP_SPECS: Array<{ key: 'internet' | 'univ' | 'gas' | 'agua' | 'elec' | 'excretas' | 'basura' | 'alfa15' | 'ocup' | 'bano' | 'movil' | 'nevera'; label: string }> = [
+  { key: 'internet', label: 'Internet' },
+  { key: 'univ', label: 'Título Univ.' },
+  { key: 'gas', label: 'Gas Directo' },
+  { key: 'agua', label: 'Agua' },
+  { key: 'elec', label: 'Electricidad' },
+  { key: 'excretas', label: 'Excretas' },
+  { key: 'basura', label: 'Basura' },
+  { key: 'alfa15', label: 'Alfabetismo 15+' },
+  { key: 'ocup', label: 'Viv. Ocupadas' },
+  { key: 'bano', label: 'Baño Exclusivo' },
+  { key: 'movil', label: 'Teléfono Móvil' },
+  { key: 'nevera', label: 'Nevera' },
+];
+
+function describePearson(r: number): { strength: string; text: string } {
+  const abs = Math.abs(r);
+  const dir = r >= 0 ? 'positiva' : 'negativa';
+  if (abs >= 0.7) {
+    return {
+      strength: `Fuerte ${r >= 0 ? '(+)' : '(−)'}`,
+      text: `Correlación ${dir} fuerte (r = ${r.toFixed(2)}): ambas variables se mueven estrechamente en ${r >= 0 ? 'la misma dirección' : 'direcciones opuestas'}.`,
+    };
+  }
+  if (abs >= 0.4) {
+    return {
+      strength: `Moderada ${r >= 0 ? '(+)' : '(−)'}`,
+      text: `Correlación ${dir} moderada (r = ${r.toFixed(2)}): existe una tendencia reconocible, aunque con territorios atípicos.`,
+    };
+  }
+  return {
+    strength: 'Débil / Nula',
+    text: `Correlación débil (r = ${r.toFixed(2)}): el comportamiento de una variable no explica directamente a la otra en este nivel.`,
+  };
+}
 
 export default function AnalisisPage() {
   const { geo, setGeo } = useGeoParams();
   const [axisX, setAxisX] = useState<AxisKey>('internet');
   const [axisY, setAxisY] = useState<AxisKey>('univ');
+  const [gapFilter, setGapFilter] = useState<GapFilter>('all');
 
   const qTer = useCensusTable('territorio');
   const qDem = useCensusTable('demografia');
@@ -63,10 +130,14 @@ export default function AnalisisPage() {
       const sSrv = computeServiciosRates(sumColumns(filterRowsByGeo(srv, f)));
       const sEst = sumColumns(filterRowsByGeo(est, f));
       const sEq = sumColumns(filterRowsByGeo(eq, f));
+      const pob = num(sTer, 'total_personas');
+      const hog = num(sEst, 'total_hogares') || num(sEq, 'total_hogares');
 
       return {
-        pob: num(sTer, 'total_personas'),
+        pob,
         internet: safeDiv(num(sEq, 'tec_internet__1'), num(sEq, 'total_hogares')) * 100,
+        movil: safeDiv(num(sEq, 'tec_movil__1'), num(sEq, 'total_hogares')) * 100,
+        nevera: safeDiv(num(sEq, 'art_nevera__1'), num(sEq, 'total_hogares')) * 100,
         univ: safeDiv(num(sEdu, 'univ_si'), num(sEdu, 'univ_si') + num(sEdu, 'univ_no')) * 100,
         alfa15: safeDiv(num(sEdu, 'alfa15_si'), num(sEdu, 'alfa15_si') + num(sEdu, 'alfa15_no')) * 100,
         agua: sSrv.pctAgua * 100,
@@ -75,7 +146,9 @@ export default function AnalisisPage() {
         basura: sSrv.pctBasura * 100,
         excretas: sSrv.pctExcretas * 100,
         edad: sDem.edadMediana,
+        envej: sDem.indiceEnvejecimiento,
         ocup: safeDiv(num(sViv, 'viv_ocupadas'), num(sViv, 'total_viviendas')) * 100,
+        persHogar: safeDiv(pob, hog),
         bano: safeDiv(num(sEst, 'bano_ducha_exclusivo__1'), num(sEst, 'bano_ducha_exclusivo__1') + num(sEst, 'bano_ducha_exclusivo__2')) * 100,
       };
     };
@@ -86,11 +159,13 @@ export default function AnalisisPage() {
 
     let scopeLabel = '25 Entidades Federales';
     const units: Array<{ id: string; name: string; x: number; y: number; pob: number; onClick: () => void; active: boolean }> = [];
+    const stateMetrics: Array<{ name: string; m: ReturnType<typeof calcMetrics> }> = [];
 
     if (!geo.ent) {
       const ents = [...new Map(ter.map((r: GeoRowBase) => [r.cod_entidad, r.entidad])).entries()];
       for (const [cod, name] of ents) {
         const m = calcMetrics({ ent: cod, mun: '', par: '' });
+        stateMetrics.push({ name, m });
         units.push({ id: cod, name, x: m[axisX], y: m[axisY], pob: m.pob, onClick: () => setGeo({ ent: cod, mun: '', par: '' }), active: false });
       }
     } else if (!geo.mun) {
@@ -123,74 +198,101 @@ export default function AnalisisPage() {
       denY += dy * dy;
     }
     const rVal = denX > 0 && denY > 0 ? numR / Math.sqrt(denX * denY) : 0;
+    const slope = denX > 0 ? numR / denX : 0;
+    const intercept = meanY - slope * meanX;
 
-    const gaps = [
-      { label: 'Internet', diff: curM.internet - natM.internet },
-      { label: 'Título Univ.', diff: curM.univ - natM.univ },
-      { label: 'Gas Directo', diff: curM.gas - natM.gas },
-      { label: 'Agua', diff: curM.agua - natM.agua },
-      { label: 'Electricidad', diff: curM.elec - natM.elec },
-      { label: 'Excretas', diff: curM.excretas - natM.excretas },
-      { label: 'Basura', diff: curM.basura - natM.basura },
-      { label: 'Alfabetismo 15+', diff: curM.alfa15 - natM.alfa15 },
-      { label: 'Viv. Ocupadas', diff: curM.ocup - natM.ocup },
-      { label: 'Baño Exclusivo', diff: curM.bano - natM.bano },
-    ].sort((a, b) => b.diff - a.diff);
+    const gaps = GAP_SPECS.map((g) => ({
+      label: g.label,
+      diff: curM[g.key] - natM[g.key],
+    })).sort((a, b) => b.diff - a.diff);
 
-    return { meta, scopeLabel, units, rVal, meanX, meanY, natM, gaps };
+    const nationalSpans = !geo.ent
+      ? GAP_SPECS.map((g) => {
+          const sorted = [...stateMetrics].sort((a, b) => b.m[g.key] - a.m[g.key]);
+          const hi = sorted[0];
+          const lo = sorted[sorted.length - 1];
+          const maxVal = hi ? hi.m[g.key] : 0;
+          const minVal = lo ? lo.m[g.key] : 0;
+          return {
+            label: g.label,
+            minVal,
+            maxVal,
+            span: maxVal - minVal,
+            hiName: hi?.name || '',
+            loName: lo?.name || '',
+            natVal: natM[g.key],
+          };
+        }).sort((a, b) => b.span - a.span)
+      : [];
+
+    return { meta, scopeLabel, units, rVal, slope, intercept, meanX, meanY, natM, gaps, nationalSpans };
   }, [isLoading, error, qTer.data, qDem.data, qEdu.data, qViv.data, qSrv.data, qEst.data, qEq.data, geo, axisX, axisY, setGeo]);
 
   if (isLoading) return <PageLoading label="Cargando indicadores para análisis de correlaciones y brechas..." />;
   if (error || !computed) return <PageError message={(error as Error)?.message || 'Error al calcular análisis.'} />;
 
-  const { meta, scopeLabel, units, rVal, meanX, meanY, natM, gaps } = computed;
+  const { meta, scopeLabel, units, rVal, slope, intercept, meanX, meanY, natM, gaps, nationalSpans } = computed;
   const cfgX = AXES[axisX];
   const cfgY = AXES[axisY];
+  const pearsonInfo = describePearson(rVal);
 
-  const W = 640;
-  const H = 370;
-  const pL = 52;
-  const pR = 24;
-  const pT = 20;
-  const pB = 46;
+  const W = 720;
+  const H = 375;
+  const pL = 50;
+  const pR = 16;
+  const pT = 16;
+  const pB = 42;
   const xs = units.map((u) => u.x);
   const ys = units.map((u) => u.y);
   const maxPob = Math.max(...units.map((u) => u.pob), 1);
-  const minX = Math.min(...xs) * 0.95;
-  const maxX = Math.max(...xs) * 1.03 || 100;
-  const minY = Math.min(...ys) * 0.95;
-  const maxY = Math.max(...ys) * 1.03 || 100;
+  const rawMinX = Math.min(...xs);
+  const rawMaxX = Math.max(...xs);
+  const rawMinY = Math.min(...ys);
+  const rawMaxY = Math.max(...ys);
+  const padX = Math.max((rawMaxX - rawMinX) * 0.09, 1);
+  const padY = Math.max((rawMaxY - rawMinY) * 0.11, 1);
+  const minX = Math.max(0, rawMinX - padX);
+  const maxX = rawMaxX + padX;
+  const minY = Math.max(0, rawMinY - padY);
+  const maxY = rawMaxY + padY;
+
   const sx = (v: number) => pL + ((v - minX) / Math.max(maxX - minX, 0.01)) * (W - pL - pR);
   const sy = (v: number) => H - pB - ((v - minY) / Math.max(maxY - minY, 0.01)) * (H - pT - pB);
-  const natX = sx(natM[axisX]);
-  const natY = sy(natM[axisY]);
+  const natX = Math.min(W - pR, Math.max(pL, sx(natM[axisX])));
+  const natY = Math.min(H - pB, Math.max(pT, sy(natM[axisY])));
+
+  const regY0 = Math.min(maxY, Math.max(minY, intercept + slope * minX));
+  const regY1 = Math.min(maxY, Math.max(minY, intercept + slope * maxX));
+
+  const visibleGaps = gaps.filter((g) => {
+    if (gapFilter === 'pos') return g.diff > 0.05;
+    if (gapFilter === 'neg') return g.diff < -0.05;
+    return true;
+  });
   const maxAbsGap = Math.max(...gaps.map((g) => Math.abs(g.diff)), 10);
 
   return (
-    <div className="grid-asymmetric">
+    <div className="grid-asymmetric grid-stretch">
       <ChartPanel
         title={`Correlación entre Indicadores (${scopeLabel})`}
-        description="Cruza dos variables censales · Haz clic en cualquier burbuja para entrar."
+        description="14 variables censales · Cuadrantes, línea de tendencia y tamaño proporcional a la población."
         info={{
-          title: 'Dispersión y Correlación',
+          title: 'Dispersión y Cuadrantes',
           badge: `${cfgX.short} vs ${cfgY.short}`,
           visual: {
             kind: 'legend',
             items: [
-              { label: 'Territorio', color: 'var(--accent-ink)' },
+              { label: 'Territorio (radio = pob.)', color: 'var(--accent-ink)' },
+              { label: 'Línea de tendencia', color: 'var(--female-color)', dashed: true },
               { label: 'Media nacional', color: 'var(--ink-tertiary)', dashed: true },
             ],
           },
-          summary: `Cruza ${cfgX.label.toLowerCase()} (eje X) frente a ${cfgY.label.toLowerCase()} (eje Y) en ${units.length} unidades.`,
+          summary: `Cruza ${cfgX.label.toLowerCase()} (X) frente a ${cfgY.label.toLowerCase()} (Y) en ${units.length} unidades.`,
           steps: [
-            { icon: ScatterChart, title: 'Leer tendencia', text: 'Si los puntos suben de izquierda a derecha, existe correlación positiva.' },
-            { icon: CircleDot, title: 'Tamaño de burbuja', text: 'El radio es proporcional a la población de cada territorio.' },
+            { icon: ScatterChart, title: '4 Cuadrantes', text: 'Superior derecho = Alto desempeño; inferior izquierdo = Rezago estructural.' },
+            { icon: CircleDot, title: 'Tamaño de burbuja', text: 'El radio es proporcional a la población residente.' },
             { icon: MousePointerClick, title: 'Entrar al territorio', text: 'Haz clic en cualquier burbuja para filtrar todo el dashboard.' },
           ],
-          formula: {
-            label: 'Coeficiente r de Pearson',
-            expr: `r = ${rVal.toFixed(2)}   [rango de −1.00 a +1.00]`,
-          },
         }}
         allowSvgExport
         headerRight={
@@ -207,13 +309,88 @@ export default function AnalisisPage() {
             </select>
           </div>
         }
+        extraTools={
+          <EduPopover title={`Lectura de Correlación · ${cfgX.short} vs ${cfgY.short}`}>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <TrendingUp size={14} strokeWidth={2.2} />
+                <strong>Interpretación del coeficiente r</strong>
+              </div>
+              <p>
+                Al analizar las <mark>{units.length} unidades</mark> de {scopeLabel}, se obtiene un coeficiente de
+                Pearson de <mark>r = {rVal.toFixed(2)}</mark> (<strong>{pearsonInfo.strength}</strong>).{' '}
+                {pearsonInfo.text}
+              </p>
+            </div>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <Calculator size={14} strokeWidth={2.2} />
+                <strong>Lectura de los 4 cuadrantes</strong>
+              </div>
+              <ul className="edu-pop-list">
+                <li><strong>Alto desempeño (arriba derecha):</strong> supera el promedio nacional en ambos indicadores.</li>
+                <li><strong>Rezago estructural (abajo izquierda):</strong> queda por debajo del país en ambas variables.</li>
+                <li><strong>Asimetrías (esquinas opuestas):</strong> territorios atípicos donde una variable avanza sin la otra.</li>
+              </ul>
+            </div>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <GraduationCap size={14} strokeWidth={2.2} />
+                <strong>Nota estadística</strong>
+              </div>
+              <p>
+                La correlación lineal mide <strong>asociación territorial</strong>, no causalidad directa. La línea
+                punteada coral representa el ajuste por mínimos cuadrados ordinarios (MCO).
+              </p>
+            </div>
+          </EduPopover>
+        }
       >
+        <div className="scatter-presets">
+          {PRESETS.map((p) => {
+            const isActive = axisX === p.x && axisY === p.y;
+            return (
+              <button
+                key={p.label}
+                type="button"
+                className={`preset-pill${isActive ? ' active' : ''}`}
+                onClick={() => {
+                  setAxisX(p.x);
+                  setAxisY(p.y);
+                }}
+              >
+                {p.label}
+              </button>
+            );
+          })}
+        </div>
+
         <svg className="scatter-svg" viewBox={`0 0 ${W} ${H}`}>
-          <rect x={pL} y={pT} width={W - pL - pR} height={H - pT - pB} fill="var(--paper-canvas)" rx="6" />
+          <line x1={pL} y1={H - pB} x2={W - pR} y2={H - pB} stroke="var(--hairline-strong)" strokeWidth="1" />
+          <line x1={pL} y1={pT} x2={pL} y2={H - pB} stroke="var(--hairline-strong)" strokeWidth="1" />
+
+          {/* Líneas de media nacional dividiendo 4 cuadrantes */}
           <line x1={natX} y1={pT} x2={natX} y2={H - pB} stroke="var(--ink-tertiary)" strokeWidth="1.2" strokeDasharray="4 3" />
           <line x1={pL} y1={natY} x2={W - pR} y2={natY} stroke="var(--ink-tertiary)" strokeWidth="1.2" strokeDasharray="4 3" />
+
+          {/* Línea de regresión lineal */}
+          {units.length >= 3 && (
+            <line
+              x1={sx(minX)}
+              y1={sy(regY0)}
+              x2={sx(maxX)}
+              y2={sy(regY1)}
+              stroke="var(--female-color)"
+              strokeWidth="1.8"
+              strokeDasharray="6 4"
+              strokeOpacity="0.82"
+            >
+              <title>{`Tendencia lineal · r = ${rVal.toFixed(2)}`}</title>
+            </line>
+          )}
+
           {units.map((u) => {
-            const rad = 6 + Math.sqrt(u.pob / maxPob) * 16;
+            const rad = 5 + Math.sqrt(u.pob / maxPob) * 14;
             return (
               <circle
                 key={u.id}
@@ -222,7 +399,7 @@ export default function AnalisisPage() {
                 cy={sy(u.y)}
                 r={rad}
                 fill={u.active ? 'var(--female-color)' : 'var(--accent-ink)'}
-                fillOpacity={u.active ? 0.9 : 0.68}
+                fillOpacity={u.active ? 0.9 : 0.65}
                 stroke="var(--paper-sheet)"
                 strokeWidth="1.4"
                 onClick={u.onClick}
@@ -231,16 +408,27 @@ export default function AnalisisPage() {
               </circle>
             );
           })}
-          <text x={(pL + W - pR) / 2} y={H - 10} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="var(--ink-secondary)">{cfgX.label} →</text>
-          <text x="15" y={(pT + H - pB) / 2} textAnchor="middle" fontSize="11.5" fontWeight="700" fill="var(--ink-secondary)" transform={`rotate(-90 15 ${(pT + H - pB) / 2})`}>{cfgY.label} →</text>
-          <text x={pL + 4} y={H - pB + 14} fontFamily="IBM Plex Mono" fontSize="10" fill="var(--ink-tertiary)">{minX.toFixed(0)}{cfgX.unit}</text>
-          <text x={W - pR} y={H - pB + 14} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="10" fill="var(--ink-tertiary)">{maxX.toFixed(0)}{cfgX.unit}</text>
-          <text x={pL - 6} y={pT + 10} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="10" fill="var(--ink-tertiary)">{maxY.toFixed(0)}</text>
-          <text x={pL - 6} y={H - pB} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="10" fill="var(--ink-tertiary)">{minY.toFixed(0)}</text>
+
+          {/* Etiquetas de cuadrantes encima de las burbujas con halo para legibilidad garantizada */}
+          <text x={W - pR - 6} y={pT + 12} textAnchor="end" className="quad-lbl">ALTO DESEMPEÑO</text>
+          <text x={pL + 6} y={pT + 12} textAnchor="start" className="quad-lbl">ASIMETRÍA Y</text>
+          <text x={W - pR - 6} y={H - pB - 6} textAnchor="end" className="quad-lbl">ASIMETRÍA X</text>
+          <text x={pL + 6} y={H - pB - 6} textAnchor="start" className="quad-lbl">REZAGO ESTRUCTURAL</text>
+
+          <text x={(pL + W - pR) / 2} y={H - 8} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--ink-secondary)">{cfgX.label} →</text>
+          <text x="14" y={(pT + H - pB) / 2} textAnchor="middle" fontSize="11" fontWeight="700" fill="var(--ink-secondary)" transform={`rotate(-90 14 ${(pT + H - pB) / 2})`}>{cfgY.label} →</text>
+          <text x={pL + 4} y={H - pB + 13} fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{minX.toFixed(0)}{cfgX.unit}</text>
+          <text x={W - pR} y={H - pB + 13} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{maxX.toFixed(0)}{cfgX.unit}</text>
+          <text x={pL - 6} y={pT + 9} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{maxY.toFixed(0)}</text>
+          <text x={pL - 6} y={H - pB} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{minY.toFixed(0)}</text>
         </svg>
 
-        <div className="stat-ledger no-bottom cols-4 u-mt-8">
-          <div className="ledger-item"><span className="ledger-lbl">Correlación (r)</span><span className="ledger-val">{rVal.toFixed(2)}</span></div>
+        <div className="stat-ledger no-bottom cols-4 u-mt-6">
+          <div className="ledger-item">
+            <span className="ledger-lbl">Correlación (r)</span>
+            <span className="ledger-val">{rVal.toFixed(2)}</span>
+            <span className="ledger-sub">{pearsonInfo.strength}</span>
+          </div>
           <div className="ledger-item"><span className="ledger-lbl">Unidades</span><span className="ledger-val">{units.length}</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Media X</span><span className="ledger-val">{meanX.toFixed(1)}{cfgX.unit}</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Media Y</span><span className="ledger-val">{meanY.toFixed(1)}{cfgY.unit}</span></div>
@@ -248,74 +436,198 @@ export default function AnalisisPage() {
       </ChartPanel>
 
       <ChartPanel
-        title="Brechas vs Promedio Nacional"
-        description={geo.ent ? `Diferencia de ${meta.name} en puntos porcentuales (pp).` : 'Selecciona un estado, municipio o parroquia para ver sus brechas.'}
+        title={geo.ent ? 'Brechas vs Promedio Nacional' : 'Desigualdad entre Estados (Líder vs Rezagado)'}
+        description={
+          geo.ent
+            ? `Diferencia de ${meta.name} en puntos porcentuales (pp).`
+            : 'Rango entre la entidad con menor y mayor cobertura en cada indicador (pp).'
+        }
         info={{
-          title: 'Barras Divergentes',
-          badge: geo.ent ? meta.name : 'Nivel Nacional',
+          title: geo.ent ? 'Barras Divergentes' : 'Amplitud Territorial Nacional',
+          badge: geo.ent ? meta.name : '25 Entidades',
           visual: {
             kind: 'legend',
-            items: [
-              { label: '(+) Sobre nacional', color: 'var(--status-ok)' },
-              { label: '(−) Bajo nacional', color: 'var(--female-color)' },
-            ],
+            items: geo.ent
+              ? [
+                  { label: '(+) Sobre nacional', color: 'var(--status-ok)' },
+                  { label: '(−) Bajo nacional', color: 'var(--female-color)' },
+                ]
+              : [
+                  { label: 'Estado rezagado', color: 'var(--female-color)' },
+                  { label: 'Estado líder', color: 'var(--status-ok)' },
+                ],
           },
-          summary: 'Mide la brecha en puntos porcentuales (pp) frente al promedio nacional (eje central 0).',
-          steps: [
-            { icon: ArrowRight, title: 'Hacia la derecha (+)', text: 'Indicadores donde el territorio supera la media nacional.' },
-            { icon: ArrowLeft, title: 'Hacia la izquierda (−)', text: 'Áreas con rezago relativo prioritarias para atención.' },
-          ],
-          formula: {
-            label: 'Brecha en puntos porcentuales',
-            expr: 'Brecha (pp) = (% Territorio − % Nacional)',
-          },
+          summary: geo.ent
+            ? 'Mide la brecha en puntos porcentuales (pp) frente al promedio nacional (eje central 0).'
+            : 'Muestra la distancia en puntos porcentuales entre el estado con menor y mayor indicador.',
+          steps: geo.ent
+            ? [
+                { icon: ArrowRight, title: 'Hacia la derecha (+)', text: 'Indicadores donde el territorio supera la media nacional.' },
+                { icon: ArrowLeft, title: 'Hacia la izquierda (−)', text: 'Áreas con rezago relativo prioritarias para atención.' },
+              ]
+            : [
+                { icon: ArrowRight, title: 'Longitud de la barra', text: 'Cuanto más larga la barra, mayor es la brecha entre estados en ese indicador.' },
+                { icon: MousePointerClick, title: 'Detalle de extremos', text: 'Pasa el cursor sobre cada barra para ver el estado líder y el más rezagado.' },
+              ],
         }}
-      >
-        <div className="diverge-list">
-          {gaps.map((g) => {
-            const pctW = (Math.abs(g.diff) / maxAbsGap) * 48;
-            const isPos = g.diff >= 0;
-            const left = isPos ? 50 : 50 - pctW;
-            const color = Math.abs(g.diff) < 0.05 ? 'var(--ink-muted)' : isPos ? 'var(--status-ok)' : 'var(--female-color)';
-            return (
-              <div key={g.label} className="diverge-row" title={`${g.label}: ${g.diff >= 0 ? '+' : ''}${g.diff.toFixed(1)} pp frente al promedio nacional`}>
-                <span className="diverge-lbl">{g.label}</span>
-                <div className="diverge-track">
-                  <div className="diverge-zero" />
-                  <div className="diverge-bar" style={{ left: `${left}%`, width: `${Math.max(pctW, 0.8)}%`, background: color }} />
-                </div>
-                <span className="diverge-val" style={{ color }}>{`${g.diff >= 0 ? '+' : ''}${g.diff.toFixed(1)} pp`}</span>
+        headerRight={
+          geo.ent ? (
+            <div className="segmented">
+              <button type="button" className={gapFilter === 'all' ? 'active' : ''} onClick={() => setGapFilter('all')}>Todos</button>
+              <button type="button" className={gapFilter === 'pos' ? 'active' : ''} onClick={() => setGapFilter('pos')}>Líderes (+)</button>
+              <button type="button" className={gapFilter === 'neg' ? 'active' : ''} onClick={() => setGapFilter('neg')}>Rezagos (−)</button>
+            </div>
+          ) : undefined
+        }
+        extraTools={
+          <EduPopover title={geo.ent ? `Lectura de Brechas · ${meta.name}` : 'Lectura de Desigualdad Territorial · Venezuela'}>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <TrendingUp size={14} strokeWidth={2.2} />
+                <strong>{geo.ent ? 'Diagnóstico de asimetrías territoriales' : '¿Dónde es más desigual el país?'}</strong>
               </div>
-            );
-          })}
+              {geo.ent ? (
+                <p>
+                  Frente al promedio de toda Venezuela (eje central <code>0 pp</code>), {meta.name} presenta su mayor
+                  ventaja en <strong>{gaps[0].label}</strong> (
+                  <mark>{`${gaps[0].diff >= 0 ? '+' : ''}${gaps[0].diff.toFixed(1)} pp`}</mark>) y su mayor rezago en{' '}
+                  <strong>{gaps[gaps.length - 1].label}</strong> (
+                  <mark>{`${gaps[gaps.length - 1].diff >= 0 ? '+' : ''}${gaps[gaps.length - 1].diff.toFixed(1)} pp`}</mark>
+                  ).
+                </p>
+              ) : (
+                <p>
+                  A nivel nacional, la mayor disparidad entre entidades se registra en{' '}
+                  <strong>{nationalSpans[0]?.label}</strong> con una amplitud de{' '}
+                  <mark>{nationalSpans[0]?.span.toFixed(1)} pp</mark> (entre <strong>{nationalSpans[0]?.loName}</strong>{' '}
+                  con <mark>{nationalSpans[0]?.minVal.toFixed(1)}%</mark> y <strong>{nationalSpans[0]?.hiName}</strong>{' '}
+                  con <mark>{nationalSpans[0]?.maxVal.toFixed(1)}%</mark>). Al seleccionar un estado, esta vista cambia
+                  automáticamente a sus brechas frente al país.
+                </p>
+              )}
+            </div>
+            <div className="edu-pop-section">
+              <div className="edu-pop-sec-head">
+                <Calculator size={14} strokeWidth={2.2} />
+                <strong>Fórmula de cálculo</strong>
+              </div>
+              <div className="edu-pop-formula">
+                {geo.ent
+                  ? 'Brecha (pp) = % Territorio − % Promedio Nacional'
+                  : 'Amplitud (pp) = % Estado Líder − % Estado Rezagado'}
+              </div>
+            </div>
+          </EduPopover>
+        }
+      >
+        <div className="diverge-scale">
+          <span>INDICADOR</span>
+          <div className="diverge-scale-ticks">
+            {geo.ent ? (
+              <>
+                <span>−{maxAbsGap.toFixed(0)} pp</span>
+                <span>0 pp (Nac.)</span>
+                <span>+{maxAbsGap.toFixed(0)} pp</span>
+              </>
+            ) : (
+              <>
+                <span>0%</span>
+                <span>25%</span>
+                <span>50%</span>
+                <span>75%</span>
+                <span>100%</span>
+              </>
+            )}
+          </div>
+          <span style={{ textAlign: 'right' }}>{geo.ent ? 'BRECHA' : 'AMPLITUD'}</span>
         </div>
 
-        <div className="diverge-explain">
-          <span className="diverge-explain-title">¿Qué explica esta gráfica?</span>
-          <p>
-            Mide la <strong>brecha en puntos porcentuales (pp)</strong> entre el territorio elegido y el promedio de toda Venezuela (línea central <code>0 pp</code>).
-            Las barras hacia la <strong className="u-text-ok">derecha (+)</strong> muestran indicadores donde el territorio supera la media nacional;
-            hacia la <strong className="u-text-female">izquierda (−)</strong> revelan dónde existe rezago relativo para priorizar políticas públicas.
-          </p>
+        {geo.ent ? (
+          visibleGaps.length > 0 ? (
+            <div className="diverge-list">
+              {visibleGaps.map((g) => {
+                const pctW = (Math.abs(g.diff) / maxAbsGap) * 48;
+                const isPos = g.diff >= 0;
+                const left = isPos ? 50 : 50 - pctW;
+                const color = Math.abs(g.diff) < 0.05 ? 'var(--ink-muted)' : isPos ? 'var(--status-ok)' : 'var(--female-color)';
+                return (
+                  <div key={g.label} className="diverge-row" title={`${g.label}: ${g.diff >= 0 ? '+' : ''}${g.diff.toFixed(1)} pp frente al promedio nacional`}>
+                    <span className="diverge-lbl">{g.label}</span>
+                    <div className="diverge-track">
+                      <div className="diverge-zero" />
+                      <div className="diverge-bar" style={{ left: `${left}%`, width: `${Math.max(pctW, 0.8)}%`, background: color }} />
+                    </div>
+                    <span className="diverge-val" style={{ color }}>{`${g.diff >= 0 ? '+' : ''}${g.diff.toFixed(1)} pp`}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="diverge-empty">
+              No hay indicadores en este filtro para {meta.name}. Cambia a <strong>Todos</strong> para ver las 10 brechas.
+            </div>
+          )
+        ) : (
+          <div className="diverge-list">
+            {nationalSpans.map((sp) => (
+              <div
+                key={sp.label}
+                className="diverge-row"
+                title={`${sp.label} · Mín: ${sp.loName} (${sp.minVal.toFixed(1)}%) · Nac: ${sp.natVal.toFixed(1)}% · Máx: ${sp.hiName} (${sp.maxVal.toFixed(1)}%)`}
+              >
+                <span className="diverge-lbl">{sp.label}</span>
+                <div className="diverge-track">
+                  <div
+                    className="diverge-bar"
+                    style={{
+                      left: `${Math.max(0, Math.min(100, sp.minVal))}%`,
+                      width: `${Math.max(1.5, Math.min(100 - sp.minVal, sp.span))}%`,
+                      background: 'var(--accent-ink)',
+                      opacity: 0.45,
+                    }}
+                  />
+                  <div className="diverge-dot" style={{ left: `${Math.max(0, Math.min(100, sp.minVal))}%`, background: 'var(--female-color)' }} />
+                  <div className="diverge-dot" style={{ left: `${Math.max(0, Math.min(100, sp.maxVal))}%`, background: 'var(--status-ok)' }} />
+                </div>
+                <span className="diverge-val" style={{ color: 'var(--accent-ink)' }}>{sp.span.toFixed(1)} pp</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="stat-ledger no-bottom cols-2 u-mt-6">
           {geo.ent ? (
-            <div className="diverge-summary">
+            <>
               <div className="ledger-item">
-                <span className="ledger-lbl">Mayor ventaja</span>
+                <span className="ledger-lbl">Mayor Ventaja</span>
                 <span className="ledger-val ledger-val-sm u-text-ok">
                   {gaps[0].label} ({gaps[0].diff >= 0 ? '+' : ''}{gaps[0].diff.toFixed(1)} pp)
                 </span>
               </div>
               <div className="ledger-item">
-                <span className="ledger-lbl">Mayor brecha / menor margen</span>
+                <span className="ledger-lbl">Mayor Brecha</span>
                 <span className={`ledger-val ledger-val-sm${gaps[gaps.length - 1].diff < 0 ? ' u-text-female' : ''}`}>
                   {gaps[gaps.length - 1].label} ({gaps[gaps.length - 1].diff >= 0 ? '+' : ''}{gaps[gaps.length - 1].diff.toFixed(1)} pp)
                 </span>
               </div>
-            </div>
+            </>
           ) : (
-            <p className="u-text-tertiary">
-              <em>En nivel Nacional todas las brechas son 0.0 pp. Selecciona un estado, municipio o parroquia para activar el contraste.</em>
-            </p>
+            <>
+              <div className="ledger-item">
+                <span className="ledger-lbl">Mayor Desigualdad</span>
+                <span className="ledger-val ledger-val-sm u-text-female">
+                  {nationalSpans[0]?.label} ({nationalSpans[0]?.span.toFixed(1)} pp)
+                </span>
+                <span className="ledger-sub">{nationalSpans[0]?.loName} vs {nationalSpans[0]?.hiName}</span>
+              </div>
+              <div className="ledger-item">
+                <span className="ledger-lbl">Menor Desigualdad</span>
+                <span className="ledger-val ledger-val-sm u-text-ok">
+                  {nationalSpans[nationalSpans.length - 1]?.label} ({nationalSpans[nationalSpans.length - 1]?.span.toFixed(1)} pp)
+                </span>
+                <span className="ledger-sub">Cobertura más homogénea</span>
+              </div>
+            </>
           )}
         </div>
       </ChartPanel>

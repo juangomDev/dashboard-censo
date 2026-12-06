@@ -1,42 +1,105 @@
 /* Scatter Plot (Correlaciones) & Barras Divergentes */
 .scatter-controls {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   flex-wrap: wrap;
 }
 .scatter-controls select {
-  height: 30px;
+  height: 28px;
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--hairline-strong);
   background: var(--paper-well);
   color: var(--ink-primary);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
+}
+.scatter-presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.preset-pill {
+  border: 1px solid var(--hairline-strong);
+  background: transparent;
+  color: var(--ink-secondary);
+  border-radius: 999px;
+  padding: 2.5px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.preset-pill:hover {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+}
+.preset-pill.active {
+  background: var(--accent-ink);
+  border-color: var(--accent-ink);
+  color: #FFFFFF;
 }
 .scatter-svg {
   width: 100%;
   flex: 1;
-  max-height: clamp(220px, calc(100vh - 355px), 580px);
+  max-height: clamp(240px, calc(100vh - 335px), 490px);
   height: auto;
   display: block;
-  margin: auto;
+  margin: auto 0;
 }
 .scatter-dot { cursor: pointer; transition: opacity 120ms ease, stroke-width 120ms ease; }
 .scatter-dot:hover { opacity: 1 !important; stroke: var(--ink-primary); stroke-width: 2.5; }
+.quad-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  fill: var(--ink-secondary);
+  paint-order: stroke;
+  stroke: var(--paper-sheet);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
 
-.diverge-list { display: flex; flex-direction: column; gap: 11px; }
+.diverge-scale {
+  display: grid;
+  grid-template-columns: 118px 1fr 58px;
+  gap: 10px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink-tertiary);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 4px;
+}
+.diverge-scale-ticks {
+  display: flex;
+  justify-content: space-between;
+}
+.diverge-list {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1;
+  padding: 6px 0 10px;
+}
 .diverge-row {
   display: grid;
-  grid-template-columns: 128px 1fr 58px;
+  grid-template-columns: 118px 1fr 58px;
   align-items: center;
   gap: 10px;
   font-size: 12.5px;
 }
-.diverge-lbl { font-weight: 600; color: var(--ink-primary); }
+.diverge-lbl { font-weight: 600; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .diverge-track {
   position: relative;
   height: 14px;
@@ -46,7 +109,7 @@
 .diverge-zero {
   position: absolute;
   left: 50%;
-  top: -3px; bottom: -3px;
+  top: -2px; bottom: -2px;
   width: 2px;
   background: var(--ink-tertiary);
   z-index: 2;
@@ -56,32 +119,20 @@
   top: 2px; bottom: 2px;
   border-radius: 999px;
 }
-.diverge-val { font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-align: right; }
-
-/* Bloque explicativo integrado al pie de Barras Divergentes */
-.diverge-explain {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--hairline);
+.diverge-dot {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid var(--paper-sheet);
+  z-index: 3;
+}
+.diverge-val { font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; text-align: right; }
+.diverge-empty {
+  text-align: center;
+  padding: 20px 12px;
   font-size: 12.5px;
-  color: var(--ink-secondary);
-  line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  color: var(--ink-tertiary);
 }
-.diverge-explain-title {
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--ink-primary);
-}
-.diverge-explain p { margin: 0; }
-.diverge-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding-top: 6px;
-}
-

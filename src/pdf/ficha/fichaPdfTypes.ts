@@ -19,6 +19,7 @@ export interface FichaPdfAgeBand {
 
 export interface FichaPdfData {
   bannerUrl: string;
+  bannerRightUrl?: string;
   watermarkUrl?: string;
   generatedAt: string;
   fileSlug: string;

@@ -178,7 +178,7 @@ export function FichaPdfDocument({ data }: { data: FichaPdfData }) {
       {/* PÁGINA 1: PERFIL Y DEMOGRAFÍA */}
       <Page size="LETTER" style={base.page}>
         <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} territoryStrip={headerStrip} />
+        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} territoryStrip={headerStrip} />
 
         <View style={base.section}>
           <PdfSectionHeading title="Síntesis Territorial" />
@@ -274,7 +274,7 @@ export function FichaPdfDocument({ data }: { data: FichaPdfData }) {
       {/* PÁGINA 2: EDUCACIÓN, VIVIENDA Y SERVICIOS */}
       <Page size="LETTER" style={base.page}>
         <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} />
+        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
 
         <View style={base.section}>
           <PdfSectionHeading title="Educación y Alfabetismo" refLegend={refLegend} />
@@ -337,7 +337,7 @@ export function FichaPdfDocument({ data }: { data: FichaPdfData }) {
       {/* PÁGINA 3: ESTRUCTURA, TAMAÑO Y DORMITORIOS DEL HOGAR */}
       <Page size="LETTER" style={base.page}>
         <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} />
+        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
 
         <View style={base.section}>
           <PdfSectionHeading title="Composición y Privacidad del Hogar" />
@@ -401,7 +401,7 @@ export function FichaPdfDocument({ data }: { data: FichaPdfData }) {
       {/* PÁGINA 4: CONECTIVIDAD (TIC), ELECTRODOMÉSTICOS, MOVILIDAD Y NOTA METODOLÓGICA */}
       <Page size="LETTER" style={base.page}>
         <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} />
+        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
 
         <View style={base.section}>
           <PdfSectionHeading

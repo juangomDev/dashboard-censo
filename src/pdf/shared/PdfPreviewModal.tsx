@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileText, X } from 'lucide-react';
+import type { CompararPdfData } from '../comparar/compararPdfTypes';
 import type { FichaPdfData } from '../ficha/fichaPdfTypes';
 import type { RankingPdfData } from '../ranking/rankingPdfTypes';
 
 export type PdfPreviewPayload =
   | { kind: 'ficha'; data: FichaPdfData }
-  | { kind: 'ranking'; data: RankingPdfData };
+  | { kind: 'ranking'; data: RankingPdfData }
+  | { kind: 'comparar'; data: CompararPdfData };
 
 interface PdfPreviewModalProps {
   payload: PdfPreviewPayload | null;
@@ -75,9 +77,10 @@ export function PdfPreviewModal({ payload, onClose }: PdfPreviewModalProps) {
 
     (async () => {
       try {
-        const [{ pdf }, resolvedBanner, resolvedWatermark] = await Promise.all([
+        const [{ pdf }, resolvedBanner, resolvedBannerRight, resolvedWatermark] = await Promise.all([
           import('@react-pdf/renderer'),
           resolveImageToPngDataUrl(payload.data.bannerUrl),
+          resolveImageToPngDataUrl(payload.data.bannerRightUrl),
           resolveImageToPngDataUrl(payload.data.watermarkUrl),
         ]);
 
@@ -87,14 +90,25 @@ export function PdfPreviewModal({ payload, onClose }: PdfPreviewModalProps) {
           const docData: FichaPdfData = {
             ...payload.data,
             bannerUrl: resolvedBanner || '',
+            bannerRightUrl: resolvedBannerRight,
             watermarkUrl: resolvedWatermark,
           };
           blob = await pdf(<FichaPdfDocument data={docData} />).toBlob();
+        } else if (payload.kind === 'comparar') {
+          const { CompararPdfDocument } = await import('../comparar/CompararPdfDocument');
+          const docData: CompararPdfData = {
+            ...payload.data,
+            bannerUrl: resolvedBanner || '',
+            bannerRightUrl: resolvedBannerRight,
+            watermarkUrl: resolvedWatermark,
+          };
+          blob = await pdf(<CompararPdfDocument data={docData} />).toBlob();
         } else {
           const { RankingPdfDocument } = await import('../ranking/RankingPdfDocument');
           const docData: RankingPdfData = {
             ...payload.data,
             bannerUrl: resolvedBanner || '',
+            bannerRightUrl: resolvedBannerRight,
             watermarkUrl: resolvedWatermark,
           };
           blob = await pdf(<RankingPdfDocument data={docData} />).toBlob();
@@ -127,14 +141,22 @@ export function PdfPreviewModal({ payload, onClose }: PdfPreviewModalProps) {
 
   if (!payload) return null;
 
-  const isFicha = payload.kind === 'ficha';
-  const titleText = isFicha
-    ? `Boletín Territorial · ${payload.data.territoryName}`
-    : `Ranking · ${payload.data.title} (${payload.data.metricShort})`;
-  const subtitleText = `${payload.data.breadcrumb} · Censo Básico 2024`;
-  const filename = isFicha
-    ? `Ficha_INE_${payload.data.fileSlug}_2024.pdf`
-    : `Ranking_INE_${payload.data.fileSlug}_2024.pdf`;
+  const titleText =
+    payload.kind === 'ficha'
+      ? `Boletín Territorial · ${payload.data.territoryName}`
+      : payload.kind === 'comparar'
+        ? `Comparativa · ${payload.data.nameA} vs ${payload.data.nameB}`
+        : `Ranking · ${payload.data.title} (${payload.data.metricShort})`;
+  const subtitleText =
+    payload.kind === 'comparar'
+      ? `${payload.data.nameA} vs ${payload.data.nameB} · Censo Básico 2024`
+      : `${payload.data.breadcrumb} · Censo Básico 2024`;
+  const filename =
+    payload.kind === 'ficha'
+      ? `Ficha_INE_${payload.data.fileSlug}_2024.pdf`
+      : payload.kind === 'comparar'
+        ? `Comparativa_INE_${payload.data.nameA.replace(/\s+/g, '_')}_vs_${payload.data.nameB.replace(/\s+/g, '_')}_2024.pdf`
+        : `Ranking_INE_${payload.data.fileSlug}_2024.pdf`;
 
   const handleDownload = () => {
     if (!blobUrl) return;

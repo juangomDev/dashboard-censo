@@ -62,7 +62,7 @@ export function RankingPdfDocument({ data }: { data: RankingPdfData }) {
     >
       <Page size="LETTER" style={base.page}>
         <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} />
+        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
 
         <View style={s.titleStrip}>
           <View>

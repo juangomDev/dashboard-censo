@@ -1,8 +1,12 @@
 import './comparar.css';
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, GitCompare, SlidersHorizontal, Table2 } from 'lucide-react';
+import { ArrowLeftRight, Calculator, FileText, GitCompare, Scale, SlidersHorizontal, Table2, TrendingUp } from 'lucide-react';
+import { DumbbellChart, type DumbbellRow } from '../../components/charts/AdvancedCharts';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
+import { EduPopover } from '../../components/charts/EduPopover';
 import { RadarChart } from '../../components/charts/SvgCharts';
+import { APP_CONFIG } from '../../config/env';
+import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
 import {
   computeDemografia,
   computeServiciosRates,
@@ -19,7 +23,7 @@ import { useCensusTable } from '../../hooks/useCensusQueries';
 import { AGE_LABELS, type GeoFilter } from '../../services/data/types';
 
 type CmpCategory = 'resumen' | 'demografia' | 'educacion' | 'vivienda' | 'hogares';
-type CmpVisual = 'piramide' | 'radar';
+type CmpVisual = 'dumbbell' | 'piramide' | 'radar';
 
 interface CmpRow {
   lbl: string;
@@ -38,7 +42,8 @@ export default function CompararPage() {
   const [cmpA, setCmpA] = useState<GeoFilter>({ ent: '01', mun: '', par: '' });
   const [cmpB, setCmpB] = useState<GeoFilter>({ ent: '23', mun: '', par: '' });
   const [category, setCategory] = useState<CmpCategory>('resumen');
-  const [visual, setVisual] = useState<CmpVisual>('piramide');
+  const [visual, setVisual] = useState<CmpVisual>('dumbbell');
+  const [pdfPayload, setPdfPayload] = useState<PdfPreviewPayload | null>(null);
 
   const qTer = useCensusTable('territorio');
   const qDem = useCensusTable('demografia');
@@ -113,6 +118,26 @@ export default function CompararPage() {
 
   const A = summarize(cmpA);
   const B = summarize(cmpB);
+
+  const dumbbellRows: DumbbellRow[] = [
+    { label: 'Alfabetismo 15+', aVal: A.alfa15 * 100, bVal: B.alfa15 * 100 },
+    { label: 'Título Univ.', aVal: A.univ * 100, bVal: B.univ * 100 },
+    { label: 'Viv. Ocupadas', aVal: A.vivOcupPct * 100, bVal: B.vivOcupPct * 100 },
+    { label: 'Electricidad', aVal: A.srv.pctElec * 100, bVal: B.srv.pctElec * 100 },
+    { label: 'Agua', aVal: A.srv.pctAgua * 100, bVal: B.srv.pctAgua * 100 },
+    { label: 'Excretas', aVal: A.srv.pctExcretas * 100, bVal: B.srv.pctExcretas * 100 },
+    { label: 'Basura', aVal: A.srv.pctBasura * 100, bVal: B.srv.pctBasura * 100 },
+    { label: 'Gas Directo', aVal: A.srv.pctGas * 100, bVal: B.srv.pctGas * 100 },
+    { label: 'Internet', aVal: A.internet * 100, bVal: B.internet * 100 },
+    { label: 'Teléfono Móvil', aVal: A.movil * 100, bVal: B.movil * 100 },
+  ];
+
+  const winsA = dumbbellRows.filter((r) => r.aVal - r.bVal > 0.1).length;
+  const winsB = dumbbellRows.filter((r) => r.bVal - r.aVal > 0.1).length;
+  const topGapRow = [...dumbbellRows].sort((x, y) => Math.abs(y.aVal - y.bVal) - Math.abs(x.aVal - x.bVal))[0];
+  const topGapDiff = topGapRow ? topGapRow.aVal - topGapRow.bVal : 0;
+  const topGapText = `${topGapDiff >= 0 ? '+' : ''}${topGapDiff.toFixed(1)} pp`;
+  const verdictSummary = `${A.label} lidera en ${winsA} de los 10 indicadores porcentuales clave y ${B.label} en ${winsB}. La mayor diferencia se observa en ${topGapRow?.label || '—'} (${topGapText} a favor de ${topGapDiff >= 0 ? A.label : B.label}).`;
 
   const renderPicker = (side: 'A' | 'B', val: GeoFilter, onChange: (next: GeoFilter) => void, title: string) => {
     const muns = val.ent
@@ -233,6 +258,33 @@ export default function CompararPage() {
 
   const cmpRows = rowsByCategory[category];
 
+  const openCompararPdf = () => {
+    const toPdfRows = (list: CmpRow[]) =>
+      list.map((r) => ({ label: r.lbl, valA: r.a, valB: r.b, diffText: r.fmtD(r.diff), positive: r.diff >= 0 }));
+    setPdfPayload({
+      kind: 'comparar',
+      data: {
+        nameA: A.label,
+        nameB: B.label,
+        generatedAt: new Date().toLocaleDateString('es-VE', { year: 'numeric', month: 'short', day: '2-digit' }),
+        bannerUrl: APP_CONFIG.bannerUrl,
+        bannerRightUrl: APP_CONFIG.bannerRightUrl,
+        watermarkUrl: APP_CONFIG.watermarkUrl,
+        winsA,
+        winsB,
+        topGapLabel: topGapRow?.label || '—',
+        topGapText,
+        verdictSummary,
+        sections: [
+          { title: '1. Demografía y Estructura Etaria', rows: toPdfRows(rowsByCategory.demografia) },
+          { title: '2. Educación y Capital Humano', rows: toPdfRows(rowsByCategory.educacion) },
+          { title: '3. Vivienda Física y Servicios Básicos', rows: toPdfRows(rowsByCategory.vivienda) },
+          { title: '4. Hogares, Equipamiento y Conectividad TIC', rows: toPdfRows(rowsByCategory.hogares) },
+        ],
+      },
+    });
+  };
+
   return (
     <div className="stack">
       <div className="cmp-pickers">
@@ -248,68 +300,98 @@ export default function CompararPage() {
             setCmpB(prevA);
           }}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="17 1 21 5 17 9" />
-            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-            <polyline points="7 23 3 19 7 15" />
-            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-          </svg>
+          <ArrowLeftRight size={14} strokeWidth={2.2} />
         </button>
         {renderPicker('B', cmpB, setCmpB, B.label)}
       </div>
 
-      <div className="grid-asymmetric">
+      <div className="grid-asymmetric grid-stretch">
         <ChartPanel
-          title={visual === 'piramide' ? `Pirámide Superpuesta: ${A.label} vs ${B.label}` : `Radar de Servicios: ${A.label} vs ${B.label}`}
+          title={
+            visual === 'dumbbell'
+              ? `Dumbbell Comparativo: ${A.label} vs ${B.label}`
+              : visual === 'piramide'
+                ? `Pirámide Superpuesta: ${A.label} vs ${B.label}`
+                : `Radar de Servicios: ${A.label} vs ${B.label}`
+          }
           description={
-            visual === 'piramide'
-              ? `Barras: ${A.label} · Línea verde: ${B.label} (%).`
-              : `Área azul: ${A.label} · Línea punteada: ${B.label}.`
+            visual === 'dumbbell'
+              ? `10 indicadores clave en puntos porcentuales · Azul: ${A.label} · Verde: ${B.label}.`
+              : visual === 'piramide'
+                ? `Barras: ${A.label} · Línea verde: ${B.label} (%).`
+                : `Área azul: ${A.label} · Línea punteada: ${B.label}.`
           }
-          info={
-            visual === 'piramide'
-              ? {
-                  title: 'Pirámide Superpuesta',
-                  badge: 'Vista: Pirámide',
-                  visual: {
-                    kind: 'legend',
-                    items: [
-                      { label: `Barras: ${A.label}`, color: 'var(--male-color)' },
-                      { label: `Línea: ${B.label}`, color: 'var(--status-ok)' },
-                    ],
-                  },
-                  summary: `Superpone la estructura por edad y sexo de ${A.label} contra ${B.label}.`,
-                  steps: [
-                    { icon: GitCompare, title: 'Contraste directo', text: 'Barras muestran al Territorio A; la línea verde traza al Territorio B.' },
-                    { icon: SlidersHorizontal, title: 'Cambiar gráfico', text: 'Usa el selector superior para alternar al Radar de Servicios.' },
-                  ],
-                }
-              : {
-                  title: 'Radar Comparativo',
-                  badge: 'Vista: Radar',
-                  visual: {
-                    kind: 'legend',
-                    items: [
-                      { label: A.label, color: 'var(--accent-ink)' },
-                      { label: B.label, color: 'var(--ink-tertiary)', dashed: true },
-                    ],
-                  },
-                  summary: `Contrasta los 5 servicios básicos de ${A.label} frente a ${B.label}.`,
-                  steps: [
-                    { icon: GitCompare, title: 'Comparar perfiles', text: 'Área azul = Territorio A; línea punteada = Territorio B.' },
-                    { icon: SlidersHorizontal, title: 'Cambiar gráfico', text: 'Alterna a Pirámide para ver la estructura por edad y sexo.' },
-                  ],
-                }
-          }
+          info={{
+            title: visual === 'dumbbell' ? 'Dumbbell A vs B' : visual === 'piramide' ? 'Pirámide Superpuesta' : 'Radar Comparativo',
+            badge: `Vista: ${visual === 'dumbbell' ? 'Dumbbell' : visual === 'piramide' ? 'Pirámide' : 'Radar'}`,
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: `A: ${A.label}`, color: 'var(--accent-ink)' },
+                { label: `B: ${B.label}`, color: 'var(--status-ok)' },
+              ],
+            },
+            summary: `Compara visualmente ${A.label} frente a ${B.label} en tres vistas complementarias.`,
+            steps: [
+              { icon: Scale, title: 'Dumbbell (10 indicadores)', text: 'Muestra la distancia exacta en pp en educación, vivienda, servicios y TIC.' },
+              { icon: GitCompare, title: 'Pirámide y Radar', text: 'Superpone estructura por edad/sexo y cobertura de los 5 servicios básicos.' },
+              { icon: SlidersHorizontal, title: 'PDF oficial', text: 'Usa el icono de documento en la esquina para generar el boletín comparativo.' },
+            ],
+          }}
           allowSvgExport
-          headerRight={
+          extraTools={
+            <>
+              <button
+                type="button"
+                className="tool-icon-btn"
+                title="Generar Boletín PDF Comparativo (A vs B)"
+                aria-label="Generar Boletín PDF Comparativo"
+                onClick={openCompararPdf}
+              >
+                <FileText size={13} strokeWidth={2.2} />
+              </button>
+              <span className="tool-sep" />
+              <EduPopover title={`Veredicto Comparativo · ${A.label} vs ${B.label}`}>
+                <div className="edu-pop-section">
+                  <div className="edu-pop-sec-head">
+                    <TrendingUp size={14} strokeWidth={2.2} />
+                    <strong>Síntesis automática</strong>
+                  </div>
+                  <p>{verdictSummary}</p>
+                </div>
+                <div className="edu-pop-section">
+                  <div className="edu-pop-sec-head">
+                    <Calculator size={14} strokeWidth={2.2} />
+                    <strong>Interpretación de la diferencia</strong>
+                  </div>
+                  <div className="edu-pop-formula">
+                    Diferencia (pp) = % Territorio A − % Territorio B
+                  </div>
+                </div>
+              </EduPopover>
+            </>
+          }
+        >
+          <div style={{ marginBottom: 8 }}>
             <div className="segmented">
+              <button type="button" className={visual === 'dumbbell' ? 'active' : ''} onClick={() => setVisual('dumbbell')}>Dumbbell (10)</button>
               <button type="button" className={visual === 'piramide' ? 'active' : ''} onClick={() => setVisual('piramide')}>Pirámide</button>
               <button type="button" className={visual === 'radar' ? 'active' : ''} onClick={() => setVisual('radar')}>Radar Servicios</button>
             </div>
-          }
-        >
-          {visual === 'piramide' ? (
+          </div>
+
+          {visual === 'dumbbell' ? (
+            <DumbbellChart
+              rows={dumbbellRows}
+              min={0}
+              max={100}
+              aLabel={A.label}
+              bLabel={B.label}
+              aColor="var(--accent-ink)"
+              bColor="var(--status-ok)"
+              compact
+            />
+          ) : visual === 'piramide' ? (
             <svg className="pyramid-svg" viewBox={`0 0 ${svgW} ${svgH}`}>
               <text x={leftC - 8} y="14" textAnchor="end" fontSize="10.5" fontWeight="800" fill="var(--male-color)">HOMBRES</text>
               <text x="320" y="14" textAnchor="middle" fontSize="10" fontWeight="700" fill="var(--ink-tertiary)">EDAD</text>
@@ -334,31 +416,40 @@ export default function CompararPage() {
               <polyline fill="none" stroke="var(--status-ok)" strokeWidth="2.4" points={ptsMB.join(' ')} />
             </svg>
           ) : (
-            <>
-              <RadarChart
-                className="radar-svg radar-svg-lg"
-                axes={[
-                  { label: 'Electricidad', val: A.srv.pctElec, nat: B.srv.pctElec },
-                  { label: 'Agua', val: A.srv.pctAgua, nat: B.srv.pctAgua },
-                  { label: 'Excretas', val: A.srv.pctExcretas, nat: B.srv.pctExcretas },
-                  { label: 'Basura', val: A.srv.pctBasura, nat: B.srv.pctBasura },
-                  { label: 'Gas Directo', val: A.srv.pctGas, nat: B.srv.pctGas },
-                ]}
-              />
-              <div className="stat-ledger no-bottom">
-                <div className="ledger-item"><span className="ledger-lbl">Electricidad</span><span className="ledger-val">{fmtPct(A.srv.pctElec)}</span><span className="ledger-sub">B: {fmtPct(B.srv.pctElec)}</span></div>
-                <div className="ledger-item"><span className="ledger-lbl">Agua</span><span className="ledger-val">{fmtPct(A.srv.pctAgua)}</span><span className="ledger-sub">B: {fmtPct(B.srv.pctAgua)}</span></div>
-                <div className="ledger-item"><span className="ledger-lbl">Excretas</span><span className="ledger-val">{fmtPct(A.srv.pctExcretas)}</span><span className="ledger-sub">B: {fmtPct(B.srv.pctExcretas)}</span></div>
-                <div className="ledger-item"><span className="ledger-lbl">Basura</span><span className="ledger-val">{fmtPct(A.srv.pctBasura)}</span><span className="ledger-sub">B: {fmtPct(B.srv.pctBasura)}</span></div>
-                <div className="ledger-item"><span className="ledger-lbl">Gas Directo</span><span className="ledger-val">{fmtPct(A.srv.pctGas)}</span><span className="ledger-sub">B: {fmtPct(B.srv.pctGas)}</span></div>
-              </div>
-            </>
+            <RadarChart
+              className="radar-svg radar-svg-lg"
+              axes={[
+                { label: 'Electricidad', val: A.srv.pctElec, nat: B.srv.pctElec },
+                { label: 'Agua', val: A.srv.pctAgua, nat: B.srv.pctAgua },
+                { label: 'Excretas', val: A.srv.pctExcretas, nat: B.srv.pctExcretas },
+                { label: 'Basura', val: A.srv.pctBasura, nat: B.srv.pctBasura },
+                { label: 'Gas Directo', val: A.srv.pctGas, nat: B.srv.pctGas },
+              ]}
+            />
           )}
+
+          <div className="stat-ledger no-bottom cols-3 u-mt-8">
+            <div className="ledger-item" style={{ '--ledger-accent': 'var(--accent-ink)' } as React.CSSProperties}>
+              <span className="ledger-lbl">Lidera {A.label}</span>
+              <span className="ledger-val">{winsA} / 10</span>
+              <span className="ledger-sub">indicadores clave</span>
+            </div>
+            <div className="ledger-item" style={{ '--ledger-accent': 'var(--status-ok)' } as React.CSSProperties}>
+              <span className="ledger-lbl">Lidera {B.label}</span>
+              <span className="ledger-val">{winsB} / 10</span>
+              <span className="ledger-sub">indicadores clave</span>
+            </div>
+            <div className="ledger-item" style={{ '--ledger-accent': '#B56C18' } as React.CSSProperties}>
+              <span className="ledger-lbl">Mayor Brecha</span>
+              <span className="ledger-val ledger-val-sm">{topGapRow?.label || '—'}</span>
+              <span className="ledger-sub">{topGapText}</span>
+            </div>
+          </div>
         </ChartPanel>
 
         <ChartPanel
           title="Contraste Directo de Indicadores"
-          description="Cambia de dimensión para comparar más de 45 variables reales (A − B)."
+          description="40 indicadores censales en 5 dimensiones (Dif = A − B)."
           info={{
             title: 'Contraste Directo',
             badge: `Dimensión: ${category === 'resumen' ? 'Resumen' : category === 'demografia' ? 'Demografía' : category === 'educacion' ? 'Educación' : category === 'vivienda' ? 'Vivienda' : 'Hogares'}`,
@@ -369,7 +460,7 @@ export default function CompararPage() {
                 { label: '(−) Ventaja B', color: 'var(--female-color)' },
               ],
             },
-            summary: 'Compara más de 45 variables reales de las 7 tablas censales lado a lado.',
+            summary: 'Compara 40 variables reales de las 7 tablas censales lado a lado.',
             steps: [
               { icon: Table2, title: 'Explorar dimensiones', text: 'Cambia entre Resumen, Demografía, Educación, Vivienda y Hogares.' },
               { icon: ArrowLeftRight, title: 'Invertir A ⇄ B', text: 'Usa el botón circular entre los selectores superiores para voltear la tabla.' },
@@ -379,7 +470,23 @@ export default function CompararPage() {
               expr: 'Dif = Valor A − Valor B',
             },
           }}
-          headerRight={
+          extraTools={
+            <EduPopover title={`Lectura Tabular · ${A.label} vs ${B.label}`}>
+              <div className="edu-pop-section">
+                <div className="edu-pop-sec-head">
+                  <Table2 size={14} strokeWidth={2.2} />
+                  <strong>Cobertura de la tabla comparativa</strong>
+                </div>
+                <p>
+                  Integra <strong>40 indicadores</strong> de las 7 tablas del Censo Básico 2024. Los valores positivos
+                  en verde indican ventaja de <strong>{A.label}</strong>; los negativos en coral indican ventaja de{' '}
+                  <strong>{B.label}</strong>.
+                </p>
+              </div>
+            </EduPopover>
+          }
+        >
+          <div style={{ marginBottom: 8 }}>
             <div className="segmented">
               {([
                 ['resumen', 'Resumen'],
@@ -393,8 +500,8 @@ export default function CompararPage() {
                 </button>
               ))}
             </div>
-          }
-        >
+          </div>
+
           <div className="data-table-wrap u-flex-1">
             <table className="data-table">
               <thead>
@@ -421,6 +528,8 @@ export default function CompararPage() {
           </div>
         </ChartPanel>
       </div>
+
+      <PdfPreviewModal payload={pdfPayload} onClose={() => setPdfPayload(null)} />
     </div>
   );
 }

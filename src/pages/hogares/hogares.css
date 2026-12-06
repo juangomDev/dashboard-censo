@@ -1,1 +1,54 @@
-/* Estilos exclusivos de la página Hogares y TIC */
+.hog-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hog-hist-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: auto 0;
+}
+
+.hog-donut-panel .donut-wrap {
+  gap: 22px;
+  align-items: center;
+}
+.hog-donut-panel .donut-svg {
+  width: 205px;
+  height: 205px;
+}
+
+.hog-mid-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.hog-mid-grid > .chart-panel .panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.hog-mid-grid > .chart-panel .stat-ledger.no-bottom {
+  margin-top: auto;
+}
+.hog-mid-grid .adv-chart-wrap {
+  flex: 1;
+  justify-content: center;
+}
+
+.hog-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1;
+  justify-content: center;
+}
+
+@media (max-width: 1080px) {
+  .hog-mid-grid {
+    grid-template-columns: 1fr;
+  }
+}

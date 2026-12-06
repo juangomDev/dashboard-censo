@@ -329,6 +329,13 @@ export default function PanoramaPage() {
 
       <ChartPanel
         title={showFicha && territoryProfile ? territoryProfile.title : rankTitle}
+        description={
+          showFicha && territoryProfile
+            ? territoryProfile.hasRef
+              ? `Perfil territorial comparado con el promedio de ${territoryProfile.refName}`
+              : 'Perfil general de Venezuela · Censo Básico 2024'
+            : undefined
+        }
         allowPrint
         onCustomDownload={showFicha && territoryProfile ? handleOpenFichaPdf : handleOpenRankingPdf}
         downloadTitle={
@@ -375,6 +382,7 @@ export default function PanoramaPage() {
                 steps: [
                   { icon: ArrowDownWideNarrow, title: 'Orden descendente', text: 'Las unidades con mayor valor aparecen primero.' },
                   { icon: MousePointerClick, title: 'Entrar al detalle', text: 'Haz clic en una fila para filtrar todo el dashboard.' },
+                  { icon: FileText, title: 'Ver Ficha Territorial', text: 'Pulsa el ícono de documento arriba para abrir el perfil completo y descargarlo en PDF.' },
                   { icon: SlidersHorizontal, title: 'Cambiar métrica', text: 'Usa los botones del mapa para reordenar el ranking.' },
                 ],
               }
@@ -414,7 +422,7 @@ export default function PanoramaPage() {
         className="ranking-panel"
       >
         {showFicha && territoryProfile ? (
-          <TerritoryFicha profile={territoryProfile} queryString={queryString} />
+          <TerritoryFicha key={`${geo.ent}-${geo.mun}-${geo.par}`} profile={territoryProfile} queryString={queryString} />
         ) : (
           <RankingList
             items={rankItems}

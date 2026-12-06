@@ -1,0 +1,87 @@
+/* Scatter Plot (Correlaciones) & Barras Divergentes */
+.scatter-controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.scatter-controls select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-well);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.scatter-svg {
+  width: 100%;
+  flex: 1;
+  max-height: clamp(220px, calc(100vh - 355px), 580px);
+  height: auto;
+  display: block;
+  margin: auto;
+}
+.scatter-dot { cursor: pointer; transition: opacity 120ms ease, stroke-width 120ms ease; }
+.scatter-dot:hover { opacity: 1 !important; stroke: var(--ink-primary); stroke-width: 2.5; }
+
+.diverge-list { display: flex; flex-direction: column; gap: 11px; }
+.diverge-row {
+  display: grid;
+  grid-template-columns: 128px 1fr 58px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.diverge-lbl { font-weight: 600; color: var(--ink-primary); }
+.diverge-track {
+  position: relative;
+  height: 14px;
+  background: var(--paper-well);
+  border-radius: 999px;
+}
+.diverge-zero {
+  position: absolute;
+  left: 50%;
+  top: -3px; bottom: -3px;
+  width: 2px;
+  background: var(--ink-tertiary);
+  z-index: 2;
+}
+.diverge-bar {
+  position: absolute;
+  top: 2px; bottom: 2px;
+  border-radius: 999px;
+}
+.diverge-val { font-family: var(--font-mono); font-size: 12px; font-weight: 700; text-align: right; }
+
+/* Bloque explicativo integrado al pie de Barras Divergentes */
+.diverge-explain {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.diverge-explain-title {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-primary);
+}
+.diverge-explain p { margin: 0; }
+.diverge-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 6px;
+}
+

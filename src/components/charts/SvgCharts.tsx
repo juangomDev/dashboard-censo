@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArrowLeft, Home, Info } from 'lucide-react';
-import { APP_CONFIG } from '../../core/config/env';
-import { fmtInt, fmtPct } from '../../core/data/aggregator';
-import type { GeoFeatureSvg } from '../../core/data/types';
+import { APP_CONFIG } from '../../config/env';
+import { fmtInt, fmtPct } from '../../services/data/aggregator';
+import type { GeoFeatureSvg } from '../../services/data/types';
 
 export interface DonutSegment {
   label: string;

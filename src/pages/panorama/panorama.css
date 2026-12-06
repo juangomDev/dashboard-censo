@@ -1,0 +1,454 @@
+/* Ranking que aprovecha el 100% de la altura de su tarjeta sin espacio muerto */
+.ranking-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ranking-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+}
+.ranking-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(27, 79, 138, 0.22) transparent;
+}
+.ranking-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.ranking-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ranking-scroll::-webkit-scrollbar-thumb {
+  background: rgba(27, 79, 138, 0.2);
+  border-radius: 999px;
+}
+.ranking-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(27, 79, 138, 0.38);
+}
+:root[data-theme="dark"] .ranking-scroll {
+  scrollbar-color: rgba(126, 200, 242, 0.24) transparent;
+}
+:root[data-theme="dark"] .ranking-scroll::-webkit-scrollbar-thumb {
+  background: rgba(126, 200, 242, 0.2);
+}
+:root[data-theme="dark"] .ranking-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(126, 200, 242, 0.38);
+}
+.hbar-list { display: flex; flex-direction: column; gap: 8px; }
+.hbar-item { display: flex; flex-direction: column; gap: 4px; }
+.hbar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.hbar-label { font-weight: 600; color: var(--ink-primary); }
+.hbar-nums { font-family: var(--font-mono); font-size: 12px; color: var(--ink-secondary); }
+.bar-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--bar-track-bg);
+  position: relative;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent-ink);
+  transition: width 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bar-track-split {
+  display: flex;
+  align-items: stretch;
+}
+.bar-fill-male {
+  height: 100%;
+  background: var(--male-color);
+  border-radius: 999px 0 0 999px;
+  transition: width 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.bar-fill-female {
+  height: 100%;
+  background: var(--female-color);
+  border-left: 1.5px solid var(--paper-sheet);
+  border-radius: 0 999px 999px 0;
+  transition: width 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.rank-sex-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  padding-top: 2px;
+}
+.rank-sex-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.bar-ref-line {
+  position: absolute;
+  top: -3px; bottom: -3px;
+  width: 2.5px;
+  background: var(--ink-primary);
+  z-index: 2;
+}
+
+.rank-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 7px 8px 9px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--ink-primary);
+  font-family: inherit;
+  transition: background-color 120ms ease;
+}
+.rank-row:last-child { border-bottom: none; }
+.rank-row:hover { background: var(--paper-hover); }
+.rank-row.active { background: var(--accent-ink-soft); }
+
+/* Ficha Parroquial en el panel derecho de Panorama y Mapa */
+.parish-ficha {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+.parish-of {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+}
+.parish-sex-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.parish-sex-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+.parish-age-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+.parish-age-row strong {
+  font-family: var(--font-mono);
+  color: var(--ink-primary);
+}
+.parish-ind-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hairline);
+}
+.parish-ind-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-tertiary);
+}
+.parish-links {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.parish-jump-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-canvas);
+  color: var(--ink-primary);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+.parish-jump-btn:hover {
+  border-color: var(--accent-ink);
+  background: var(--accent-ink-soft);
+  color: var(--accent-ink);
+}
+
+
+/* Menú "Más" para variables del mapa en Panorama */
+.segmented-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.seg-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.seg-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 45;
+  min-width: 215px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--paper-sheet);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.seg-more-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.seg-more-group + .seg-more-group {
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+.seg-more-group-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  padding: 2px 8px;
+}
+.seg-more-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.seg-more-item:hover {
+  background: var(--paper-well);
+}
+.seg-more-item.active {
+  background: var(--accent-ink-soft);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+/* Pestañas dentro de la Ficha Territorial */
+.ficha-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--paper-well);
+  border: 1px solid var(--hairline);
+}
+.ficha-tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+.ficha-tab-btn:hover { color: var(--ink-primary); }
+.ficha-tab-btn.active {
+  background: var(--paper-sheet);
+  color: var(--accent-ink);
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.ficha-tab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Mini pirámide compacta (Demografía) */
+.ficha-mini-pyr {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  flex: 1;
+  min-height: 0;
+}
+.mini-pyr-row {
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+.mini-pyr-left {
+  display: flex;
+  justify-content: flex-end;
+  height: 100%;
+  min-height: 7.5px;
+  max-height: 13px;
+  background: var(--paper-well);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mini-pyr-right {
+  display: flex;
+  justify-content: flex-start;
+  height: 100%;
+  min-height: 7.5px;
+  max-height: 13px;
+  background: var(--paper-well);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.mini-pyr-bar {
+  height: 100%;
+  border-radius: 2px;
+}
+.mini-pyr-bar.male { background: var(--male-color); }
+.mini-pyr-bar.female { background: var(--female-color); }
+.mini-pyr-lbl {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+/* Barra apilada de condición de ocupación */
+.ficha-stacked-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--paper-well);
+  gap: 1.5px;
+}
+.ficha-occ-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.ficha-occ-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ficha-occ-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+.ficha-occ-legend strong {
+  font-family: var(--font-mono);
+  color: var(--ink-primary);
+}
+
+.ficha-two-col-bars {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 14px;
+}
+
+/* Métricas planas sin cajas internas + único CTA contextual */
+.ficha-flat-strip {
+  display: grid;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.ficha-flat-strip.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.ficha-flat-strip.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.ficha-flat-strip.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+.ficha-flat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ficha-flat-item span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ficha-flat-item strong {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.ficha-flat-item strong small {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-tertiary);
+}
+
+.ficha-single-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 2px 2px;
+  margin-top: auto;
+  border-top: 1px solid var(--hairline);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  text-decoration: none;
+  transition: opacity 120ms ease;
+}
+.ficha-single-cta:hover {
+  opacity: 0.78;
+}
+
+

@@ -1,7 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import './styles/app.css';
+import './styles/tokens.css';
+import './styles/shell.css';
+import './styles/charts.css';
+import './styles/print.css';
 import './styles/utilities.css';
 
 // Normaliza el favicon de Bóveda dentro de un lienzo cuadrado 64x64 sin deformar su aspect ratio

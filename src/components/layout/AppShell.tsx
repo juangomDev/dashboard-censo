@@ -14,9 +14,9 @@ import {
   Users,
   Wifi,
 } from 'lucide-react';
-import { APP_CONFIG } from '../../core/config/env';
-import { clearSession, getAuthUser } from '../../core/auth/sessionStore';
-import { useCensusTable } from '../../core/data/censusApi';
+import { APP_CONFIG } from '../../config/env';
+import { clearSession, getAuthUser } from '../../services/auth/sessionStore';
+import { useCensusTable } from '../../hooks/useCensusQueries';
 import {
   filterRowsByGeo,
   fmtDec,
@@ -25,9 +25,9 @@ import {
   num,
   safeDiv,
   sumColumns,
-} from '../../core/data/aggregator';
-import { useGeoParams } from '../../core/data/useGeoParams';
-import { exportRowsToCsv, exportRowsToExcel, type ExportColumn } from '../../core/export/exporters';
+} from '../../services/data/aggregator';
+import { useGeoParams } from '../../hooks/useGeoParams';
+import { exportRowsToCsv, exportRowsToExcel, type ExportColumn } from '../../services/export/exporters';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Panorama', icon: MapIcon, end: true },

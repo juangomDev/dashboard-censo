@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, FileCode2, Info, Printer, Sigma, type LucideIcon } from 'lucide-react';
-import { exportSvgFromContainer } from '../../core/export/exporters';
+import { exportSvgFromContainer } from '../../services/export/exporters';
 
 export type PopoverVisual =
   | {

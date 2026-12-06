@@ -3,20 +3,20 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppShell } from './components/layout/AppShell';
 import { PageLoading } from './components/charts/ChartPanel';
-import { LoginGate } from './core/auth/LoginGate';
-import { clearSession, getAccessToken } from './core/auth/sessionStore';
-import { APP_CONFIG } from './core/config/env';
-import { ApiAuthError } from './core/data/censusApi';
+import { LoginGate } from './components/auth/LoginGate';
+import { clearSession, getAccessToken } from './services/auth/sessionStore';
+import { APP_CONFIG } from './config/env';
+import { ApiAuthError } from './services/api/censusApi';
 
-const PanoramaPage = lazy(() => import('./pages/PanoramaPage'));
-const DemografiaPage = lazy(() => import('./pages/DemografiaPage'));
-const EducacionPage = lazy(() => import('./pages/EducacionPage'));
-const ViviendaPage = lazy(() => import('./pages/ViviendaPage'));
-const ServiciosPage = lazy(() => import('./pages/ServiciosPage'));
-const HogaresPage = lazy(() => import('./pages/HogaresPage'));
-const AnalisisPage = lazy(() => import('./pages/AnalisisPage'));
-const CompararPage = lazy(() => import('./pages/CompararPage'));
-const DatosPage = lazy(() => import('./pages/DatosPage'));
+const PanoramaPage = lazy(() => import('./pages/panorama/PanoramaPage'));
+const DemografiaPage = lazy(() => import('./pages/demografia/DemografiaPage'));
+const EducacionPage = lazy(() => import('./pages/educacion/EducacionPage'));
+const ViviendaPage = lazy(() => import('./pages/vivienda/ViviendaPage'));
+const ServiciosPage = lazy(() => import('./pages/servicios/ServiciosPage'));
+const HogaresPage = lazy(() => import('./pages/hogares/HogaresPage'));
+const AnalisisPage = lazy(() => import('./pages/analisis/AnalisisPage'));
+const CompararPage = lazy(() => import('./pages/comparar/CompararPage'));
+const DatosPage = lazy(() => import('./pages/datos/DatosPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: {

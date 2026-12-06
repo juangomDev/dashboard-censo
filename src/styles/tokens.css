@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Atlas Censo Básico 2024 — Boceto v3
+   Full-width sin espacios muertos + Marco L institucional unificado + Mapa real
+   ========================================================================== */
+
+:root {
+  --paper-canvas: #F3F5F8;
+  --paper-sheet: #FFFFFF;
+  --paper-well: #E9EDF3;
+  --paper-hover: #EDF1F7;
+
+  --ink-primary: #141821;
+  --ink-secondary: #4E5666;
+  --ink-tertiary: #7C8494;
+  --ink-muted: #A9B0BE;
+
+  --hairline: rgba(20, 24, 33, 0.09);
+  --hairline-strong: rgba(20, 24, 33, 0.16);
+
+  /* Marco institucional unificado (Top Nav + Sidebar comparten la misma familia) */
+  --chrome-bg: #162A52;
+  --chrome-bg-deep: #102040;
+  --chrome-surface: rgba(255, 255, 255, 0.08);
+  --chrome-surface-hover: rgba(255, 255, 255, 0.14);
+  --chrome-border: rgba(255, 255, 255, 0.14);
+  --chrome-text: #F2F5FA;
+  --chrome-muted: rgba(242, 245, 250, 0.68);
+  --chrome-accent: #38BDF8;
+
+  --accent-ink: #1B4F8A;
+  --accent-ink-soft: rgba(27, 79, 138, 0.09);
+
+  --male-color: #1B4F8A;
+  --female-color: #C25943;
+  --status-ok: #1E7A4C;
+  --status-warn: #B56C18;
+  --status-danger: #B93838;
+
+  /* Rampa secuencial de alto contraste (siempre legible sobre fondo claro) */
+  --map-0: #9BD4DB;
+  --map-1: #5AB4C8;
+  --map-2: #248DB8;
+  --map-3: #155E96;
+  --map-4: #0D3161;
+  --map-nodata: #CFD7E3;
+  --map-sea: #DCEEF8;
+  --map-land: #EAEFF3;
+  --map-land-stroke: #D6DFE7;
+  --map-label: rgba(22, 42, 82, 0.34);
+  --map-water-label: rgba(21, 94, 150, 0.42);
+  --bar-track-bg: #D5DDE9;
+
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  --shadow-card: 0 1px 2px rgba(20, 24, 33, 0.04), 0 0 0 1px var(--hairline);
+  --shadow-pop: 0 12px 30px rgba(20, 24, 33, 0.18), 0 0 0 1px var(--hairline-strong);
+}
+
+[data-theme="dark"] {
+  --paper-canvas: #0F1218;
+  --paper-sheet: #171B24;
+  --paper-well: #0D1016;
+  --paper-hover: #1F2532;
+
+  --ink-primary: #F0F2F6;
+  --ink-secondary: #A6AEBD;
+  --ink-tertiary: #767F91;
+  --ink-muted: #505766;
+
+  --hairline: rgba(240, 242, 246, 0.08);
+  --hairline-strong: rgba(240, 242, 246, 0.16);
+
+  --chrome-bg: #111B30;
+  --chrome-bg-deep: #0B1222;
+
+  --accent-ink: #5DA4E8;
+  --accent-ink-soft: rgba(93, 164, 232, 0.14);
+
+  --male-color: #5DA4E8;
+  --female-color: #E0826B;
+  --status-ok: #4CC38A;
+  --status-warn: #E5A94C;
+  --status-danger: #E67676;
+
+  --map-0: #274B6B;
+  --map-1: #2E6F9E;
+  --map-2: #3894C9;
+  --map-3: #57B8E8;
+  --map-4: #9CE0FF;
+  --map-nodata: #2A3647;
+  --map-sea: #132336;
+  --map-land: #1B2431;
+  --map-land-stroke: #263344;
+  --map-label: rgba(230, 237, 245, 0.28);
+  --map-water-label: rgba(126, 200, 242, 0.34);
+  --bar-track-bg: #2B374B;
+
+  --shadow-card: 0 0 0 1px var(--hairline);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--hairline-strong);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.48;
+  -webkit-font-smoothing: antialiased;
+}
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap;
+}
+
+.mono, .num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+

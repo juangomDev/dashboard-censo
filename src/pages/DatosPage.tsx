@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ArrowUpDown, FileSpreadsheet, Search } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import {
   computeServiciosRates,
@@ -140,8 +141,16 @@ export default function DatosPage() {
     <ChartPanel
       title={built.levelTitle}
       description={`${filtered.length} registros · Haz clic en una fila para profundizar o en un encabezado para ordenar.`}
-      infoTitle="Tabla de Datos por Nivel"
-      infoText="Muestra los datos agregados al nivel territorial activo: en Toda Venezuela lista los 25 estados; al elegir un estado lista sus municipios; y al elegir un municipio lista sus parroquias."
+      info={{
+        title: 'Explorador Tabular',
+        badge: `Nivel: ${built.nameHeader}`,
+        summary: 'Muestra los datos agregados al nivel activo (Estados, Municipios o Parroquias).',
+        steps: [
+          { icon: Search, title: 'Filtrar rápido', text: 'Escribe un nombre o código INE para acotar los registros visibles.' },
+          { icon: ArrowUpDown, title: 'Ordenar columnas', text: 'Haz clic en cualquier encabezado para ordenar ascendente o descendente.' },
+          { icon: FileSpreadsheet, title: 'Exportar datos', text: 'Descarga exactamente la vista filtrada en CSV o Excel (.xlsx).' },
+        ],
+      }}
     >
       <div className="table-toolbar">
         <input
@@ -154,7 +163,7 @@ export default function DatosPage() {
             setPage(1);
           }}
         />
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="u-row-gap-8">
           <button
             type="button"
             className="btn-top"
@@ -189,7 +198,7 @@ export default function DatosPage() {
           </thead>
           <tbody>
             {slice.map((r) => (
-              <tr key={r.code} style={{ cursor: 'pointer' }} title={`Clic para explorar ${r.name}`} onClick={() => built.onRowClick(r.code)}>
+              <tr key={r.code} className="u-pointer" title={`Clic para explorar ${r.name}`} onClick={() => built.onRowClick(r.code)}>
                 <td className="mono">{r.code}</td>
                 <td><strong>{r.name}</strong></td>
                 {!geo.mun && <td className="num">{r.subCount}</td>}
@@ -208,7 +217,7 @@ export default function DatosPage() {
       {totalPages > 1 && (
         <div className="table-pager">
           <span>Página {safePage} de {totalPages} ({filtered.length} registros)</span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="u-row-gap-6">
             <button type="button" className="btn-top" disabled={safePage <= 1} onClick={() => setPage(Math.max(1, safePage - 1))}>
               ← Anterior
             </button>

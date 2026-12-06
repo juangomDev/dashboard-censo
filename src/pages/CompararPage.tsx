@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ArrowLeftRight, GitCompare, SlidersHorizontal, Table2 } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import { RadarChart } from '../components/charts/SvgCharts';
 import {
@@ -264,11 +265,40 @@ export default function CompararPage() {
               ? `Barras: ${A.label} · Línea verde: ${B.label} (%).`
               : `Área azul: ${A.label} · Línea punteada: ${B.label}.`
           }
-          infoTitle={visual === 'piramide' ? 'Pirámide Comparativa Superpuesta' : 'Radar Comparativo de Servicios'}
-          infoText={
+          info={
             visual === 'piramide'
-              ? 'Las barras muestran la estructura por edad y sexo del Territorio A; la línea verde continua superpone el perfil del Territorio B.'
-              : 'Compara los 5 servicios básicos simultáneamente entre el Territorio A (polígono azul) y el Territorio B (línea punteada).'
+              ? {
+                  title: 'Pirámide Superpuesta',
+                  badge: 'Vista: Pirámide',
+                  visual: {
+                    kind: 'legend',
+                    items: [
+                      { label: `Barras: ${A.label}`, color: 'var(--male-color)' },
+                      { label: `Línea: ${B.label}`, color: 'var(--status-ok)' },
+                    ],
+                  },
+                  summary: `Superpone la estructura por edad y sexo de ${A.label} contra ${B.label}.`,
+                  steps: [
+                    { icon: GitCompare, title: 'Contraste directo', text: 'Barras muestran al Territorio A; la línea verde traza al Territorio B.' },
+                    { icon: SlidersHorizontal, title: 'Cambiar gráfico', text: 'Usa el selector superior para alternar al Radar de Servicios.' },
+                  ],
+                }
+              : {
+                  title: 'Radar Comparativo',
+                  badge: 'Vista: Radar',
+                  visual: {
+                    kind: 'legend',
+                    items: [
+                      { label: A.label, color: 'var(--accent-ink)' },
+                      { label: B.label, color: 'var(--ink-tertiary)', dashed: true },
+                    ],
+                  },
+                  summary: `Contrasta los 5 servicios básicos de ${A.label} frente a ${B.label}.`,
+                  steps: [
+                    { icon: GitCompare, title: 'Comparar perfiles', text: 'Área azul = Territorio A; línea punteada = Territorio B.' },
+                    { icon: SlidersHorizontal, title: 'Cambiar gráfico', text: 'Alterna a Pirámide para ver la estructura por edad y sexo.' },
+                  ],
+                }
           }
           allowSvgExport
           headerRight={
@@ -328,8 +358,26 @@ export default function CompararPage() {
         <ChartPanel
           title="Contraste Directo de Indicadores"
           description="Cambia de dimensión para comparar más de 45 variables reales (A − B)."
-          infoTitle="Tabla Comparativa A vs B"
-          infoText="Permite contrastar las 7 tablas censales entre dos territorios cualesquiera (Resumen, Demografía, Educación, Vivienda/Servicios y Hogares/TIC)."
+          info={{
+            title: 'Contraste Directo',
+            badge: `Dimensión: ${category === 'resumen' ? 'Resumen' : category === 'demografia' ? 'Demografía' : category === 'educacion' ? 'Educación' : category === 'vivienda' ? 'Vivienda' : 'Hogares'}`,
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: '(+) Ventaja A', color: 'var(--status-ok)' },
+                { label: '(−) Ventaja B', color: 'var(--female-color)' },
+              ],
+            },
+            summary: 'Compara más de 45 variables reales de las 7 tablas censales lado a lado.',
+            steps: [
+              { icon: Table2, title: 'Explorar dimensiones', text: 'Cambia entre Resumen, Demografía, Educación, Vivienda y Hogares.' },
+              { icon: ArrowLeftRight, title: 'Invertir A ⇄ B', text: 'Usa el botón circular entre los selectores superiores para voltear la tabla.' },
+            ],
+            formula: {
+              label: 'Diferencia mostrada',
+              expr: 'Dif = Valor A − Valor B',
+            },
+          }}
           headerRight={
             <div className="segmented">
               {([
@@ -346,7 +394,7 @@ export default function CompararPage() {
             </div>
           }
         >
-          <div className="data-table-wrap" style={{ flex: 1 }}>
+          <div className="data-table-wrap u-flex-1">
             <table className="data-table">
               <thead>
                 <tr>
@@ -362,7 +410,7 @@ export default function CompararPage() {
                     <td><strong>{r.lbl}</strong></td>
                     <td className="num">{r.a}</td>
                     <td className="num">{r.b}</td>
-                    <td className="num" style={{ fontWeight: 700, color: r.diff >= 0 ? 'var(--status-ok)' : 'var(--female-color)' }}>
+                    <td className={`num u-text-bold ${r.diff >= 0 ? 'u-text-ok' : 'u-text-female'}`}>
                       {r.fmtD(r.diff)}
                     </td>
                   </tr>

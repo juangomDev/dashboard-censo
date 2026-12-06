@@ -21,6 +21,9 @@ export const APP_CONFIG = {
   basePath: normalizeBasePath(import.meta.env.VITE_BASE_PATH),
   routerBasename: normalizeBasePath(import.meta.env.VITE_BASE_PATH).replace(/\/+$/, '') || '/',
   apiBaseUrl: normalizeApiBase(import.meta.env.VITE_API_BASE_URL),
+  bannerUrl: (import.meta.env.VITE_BANNER_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/BTLfgJ23Tt').trim(),
+  bannerRightUrl: (import.meta.env.VITE_BANNER_RIGHT_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/NTvCaFDEAr').trim(),
+  watermarkUrl: (import.meta.env.VITE_WATERMARK_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/CvLpgTgBVE').trim(),
   requireAuth: String(import.meta.env.VITE_REQUIRE_AUTH || 'false').toLowerCase() === 'true',
   tables: {
     territorio: (import.meta.env.VITE_TABLE_TERRITORIO || 'cukF7SKRZ7').trim(),

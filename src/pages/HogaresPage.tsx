@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { BedDouble, Car, DoorOpen, Home, PieChart, Refrigerator, Tag, Target, TrendingUp, Users, Wifi } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import { DonutChart, HistogramChart, LollipopList } from '../components/charts/SvgCharts';
 import {
@@ -92,7 +93,24 @@ export default function HogaresPage() {
       color: palette[i % palette.length],
     }));
     return (
-      <ChartPanel title={title} description="Principales categorías codificadas." infoTitle={title} infoText={info} allowSvgExport>
+      <ChartPanel
+        title={title}
+        description="Principales categorías codificadas."
+        info={{
+          title,
+          badge: 'Top 4 códigos',
+          visual: {
+            kind: 'legend',
+            items: segs.slice(0, 3).map((s) => ({ label: s.label, color: s.color })),
+          },
+          summary: info,
+          steps: [
+            { icon: PieChart, title: 'Categoría dominante', text: 'El centro muestra el porcentaje del régimen o fuente principal.' },
+            { icon: Tag, title: 'Diccionario INE', text: 'Etiquetas vinculadas a catalogo.json para actualización directa.' },
+          ],
+        }}
+        allowSvgExport
+      >
         <div className="donut-wrap">
           <DonutChart segments={segs} centerTop={segs[0] ? fmtPct(segs[0].value / sum, 0) : '0%'} centerBottom="predom." />
           <div className="donut-legend">
@@ -114,12 +132,23 @@ export default function HogaresPage() {
         <ChartPanel
           title="Tamaño del Hogar (Integrantes)"
           description="Histograma de hogares según número de personas."
-          infoTitle="Tamaño del Hogar"
-          infoText="Muestra cuántos hogares tienen desde 1 hasta 6 o más integrantes. El promedio de personas por hogar se calcula como Total Personas ÷ Total Hogares."
+          info={{
+            title: 'Tamaño del Hogar',
+            badge: `Pers./Hogar: ${fmtDec(persHogar)}`,
+            summary: 'Distribución de los hogares censados según la cantidad de personas que los integran.',
+            steps: [
+              { icon: Users, title: 'De 1 a 6+ personas', text: 'Permite ver el peso de hogares unipersonales frente a familias numerosas.' },
+              { icon: TrendingUp, title: 'Tamaño promedio', text: 'La tira inferior destaca el promedio y los extremos (1 vs 6+).' },
+            ],
+            formula: {
+              label: 'Personas por Hogar',
+              expr: 'Total Personas ÷ Total Hogares',
+            },
+          }}
           allowSvgExport
         >
           <HistogramChart labels={['1 pers.', '2 pers.', '3 pers.', '4 pers.', '5 pers.', '6+ pers.']} values={tamano} totalForPct={totH} />
-          <div className="stat-ledger no-bottom cols-4" style={{ marginTop: 8 }}>
+          <div className="stat-ledger no-bottom cols-4 u-mt-8">
             <div className="ledger-item"><span className="ledger-lbl">Total Hogares</span><span className="ledger-val">{fmtInt(totH)}</span></div>
             <div className="ledger-item"><span className="ledger-lbl">Pers./Hogar</span><span className="ledger-val">{fmtDec(persHogar)}</span></div>
             <div className="ledger-item"><span className="ledger-lbl">Unipersonales</span><span className="ledger-val">{fmtPct(tamano[0] / totH)}</span></div>
@@ -130,11 +159,23 @@ export default function HogaresPage() {
         <ChartPanel
           title="Tipo de Hogar, Privacidad y Cuartos"
           description="Composición familiar, baño/cocina exclusivos y dormitorios."
-          infoTitle="Tipo de Hogar, Privacidad y Cuartos"
-          infoText="Combina la composición familiar (Donut), acceso exclusivo a baño y cocina, y distribución de cuartos para dormir (0 a 5+)."
+          info={{
+            title: 'Estructura del Hogar',
+            badge: `Base: ${fmtInt(totH)}`,
+            visual: {
+              kind: 'legend',
+              items: tipoHogarSegs.map((s) => ({ label: s.label, color: s.color })),
+            },
+            summary: 'Integra la tipología familiar, privacidad sanitaria y disponibilidad de dormitorios.',
+            steps: [
+              { icon: Home, title: 'Tipo de hogar', text: 'Diferencia hogares nucleares, extendidos, unipersonales y compuestos.' },
+              { icon: DoorOpen, title: 'Uso exclusivo', text: 'Mide hogares que no comparten baño ni cocina con otros hogares.' },
+              { icon: BedDouble, title: 'Cuartos para dormir', text: 'Barra inferior de 0 a 5+ dormitorios para detectar hacinamiento.' },
+            ],
+          }}
           allowSvgExport
         >
-          <div className="donut-wrap" style={{ marginBottom: 12 }}>
+          <div className="donut-wrap u-mb-12">
             <DonutChart segments={tipoHogarSegs} centerTop={fmtDec(persHogar)} centerBottom="pers./hogar" />
             <div className="donut-legend">
               {tipoHogarSegs.map((s) => (
@@ -143,17 +184,17 @@ export default function HogaresPage() {
                   <span className="hbar-nums">{fmtPct(s.value / totH)}</span>
                 </div>
               ))}
-              <div className="stat-ledger no-bottom" style={{ marginTop: 4 }}>
+              <div className="stat-ledger no-bottom u-mt-4">
                 <div className="ledger-item"><span className="ledger-lbl">Baño exclusivo</span><span className="ledger-val">{fmtPct(banoPct)}</span></div>
                 <div className="ledger-item"><span className="ledger-lbl">Cocina exclusiva</span><span className="ledger-val">{fmtPct(cocPct)}</span></div>
               </div>
             </div>
           </div>
-          <div style={{ borderTop: '1px solid var(--hairline)', paddingTop: 10 }}>
-            <div className="hbar-head" style={{ marginBottom: 6 }}>
+          <div className="u-divider-top">
+            <div className="hbar-head u-mb-6">
               <span className="ledger-lbl">Cuartos para Dormir (% de hogares)</span>
             </div>
-            <div className="stacked-bar" style={{ height: 18, marginBottom: 8 }}>
+            <div className="stacked-bar stacked-bar-sm u-mb-8">
               {cuartos.map((v, i) => (
                 <div
                   key={i}
@@ -163,11 +204,11 @@ export default function HogaresPage() {
                 />
               ))}
             </div>
-            <div className="stat-ledger no-bottom cols-6" style={{ paddingTop: 4 }}>
+            <div className="stat-ledger no-bottom cols-6 u-pt-4">
               {['0', '1', '2', '3', '4', '5+'].map((lbl, i) => (
                 <div key={lbl} className="ledger-item">
                   <span className="ledger-lbl">{lbl} dorm.</span>
-                  <span className="ledger-val" style={{ fontSize: 14 }}>{fmtPct(cuartos[i] / cuartosTot)}</span>
+                  <span className="ledger-val ledger-val-sm">{fmtPct(cuartos[i] / cuartosTot)}</span>
                 </div>
               ))}
             </div>
@@ -176,7 +217,26 @@ export default function HogaresPage() {
       </div>
 
       <div className="grid-3">
-        <ChartPanel title="Conectividad y TIC" description="% hogares (línea = Nacional)" infoTitle="Conectividad y TIC" infoText="Gráfico Lollipop: el punto indica el % de hogares con el servicio y la marca vertical muestra el promedio nacional.">
+        <ChartPanel
+          title="Conectividad y TIC"
+          description="% hogares (línea = Nacional)"
+          info={{
+            title: 'Conectividad y TIC',
+            badge: '% hogares',
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Territorio activo', color: 'var(--accent-ink)' },
+                { label: 'Promedio nacional', color: 'var(--ink-primary)' },
+              ],
+            },
+            summary: 'Porcentaje de hogares con acceso a telecomunicaciones y equipos TIC.',
+            steps: [
+              { icon: Wifi, title: 'Leer el punto', text: 'El círculo azul marca el porcentaje del territorio seleccionado.' },
+              { icon: Target, title: 'Referencia nacional', text: 'La línea vertical muestra la media de Venezuela para contrastar.' },
+            ],
+          }}
+        >
           <LollipopList
             items={buildLollipops([
               ['tec_televisor__1', 'Televisor'],
@@ -188,7 +248,26 @@ export default function HogaresPage() {
             ])}
           />
         </ChartPanel>
-        <ChartPanel title="Electrodomésticos" description="Penetración en el hogar" infoTitle="Electrodomésticos" infoText="Porcentaje de hogares que disponen de cada artefacto frente al promedio nacional.">
+        <ChartPanel
+          title="Electrodomésticos"
+          description="Penetración en el hogar"
+          info={{
+            title: 'Electrodomésticos',
+            badge: '% hogares',
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Territorio activo', color: 'var(--accent-ink)' },
+                { label: 'Promedio nacional', color: 'var(--ink-primary)' },
+              ],
+            },
+            summary: 'Penetración de artefactos esenciales del hogar frente al promedio nacional.',
+            steps: [
+              { icon: Refrigerator, title: 'Equipamiento', text: 'Refleja disponibilidad de nevera, cocina, lavadora, radio y aire.' },
+              { icon: Target, title: 'Brecha rápida', text: 'Si el punto está a la derecha de la marca, supera al país.' },
+            ],
+          }}
+        >
           <LollipopList
             items={buildLollipops([
               ['art_nevera__1', 'Nevera'],
@@ -200,7 +279,26 @@ export default function HogaresPage() {
             ])}
           />
         </ChartPanel>
-        <ChartPanel title="Movilidad" description="Disponibilidad de vehículos" infoTitle="Movilidad del Hogar" infoText="Disponibilidad de vehículos particulares por hogar respecto al promedio nacional.">
+        <ChartPanel
+          title="Movilidad"
+          description="Disponibilidad de vehículos"
+          info={{
+            title: 'Movilidad del Hogar',
+            badge: '% hogares',
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Territorio activo', color: 'var(--accent-ink)' },
+                { label: 'Promedio nacional', color: 'var(--ink-primary)' },
+              ],
+            },
+            summary: 'Disponibilidad de vehículos particulares (carro, bicicleta, moto) por hogar.',
+            steps: [
+              { icon: Car, title: 'Parque vehicular', text: 'Mide el porcentaje de hogares que disponen de cada medio.' },
+              { icon: Target, title: 'Contraste nacional', text: 'Compara el punto del territorio con la línea vertical del país.' },
+            ],
+          }}
+        >
           <LollipopList
             items={buildLollipops([
               ['veh_carro__1', 'Carro'],

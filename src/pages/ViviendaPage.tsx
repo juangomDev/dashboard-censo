@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Building2, Hammer, Home, Layers, LayoutGrid, MousePointerClick, PieChart, Tag } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import { DonutChart, WaffleChart } from '../components/charts/SvgCharts';
 import {
@@ -83,7 +84,25 @@ export default function ViviendaPage() {
     if (others > 0) segs.push({ label: 'Otros', value: others, color: '#94A3B8' });
 
     return (
-      <ChartPanel title={title} description="Principales categorías codificadas." infoTitle={title} infoText={infoText} allowSvgExport>
+      <ChartPanel
+        title={title}
+        description="Principales categorías codificadas."
+        info={{
+          title,
+          badge: 'Top 4 + Otros',
+          visual: {
+            kind: 'legend',
+            items: segs.slice(0, 3).map((s) => ({ label: s.label, color: s.color })),
+          },
+          summary: infoText,
+          steps: [
+            { icon: PieChart, title: 'Material predominante', text: 'El centro del anillo resalta el porcentaje de la categoría líder.' },
+            { icon: Layers, title: 'Agrupación limpia', text: 'Muestra los 4 códigos principales y agrupa el resto en Otros.' },
+            { icon: Tag, title: 'Códigos INE', text: 'Actualizables en catalogo.json cuando se publique el libro oficial.' },
+          ],
+        }}
+        allowSvgExport
+      >
         <div className="donut-wrap">
           <DonutChart segments={segs} centerTop={segs[0] ? fmtPct(segs[0].value / matTot, 0) : '0%'} centerBottom="predom." />
           <div className="donut-legend">
@@ -105,8 +124,23 @@ export default function ViviendaPage() {
         <ChartPanel
           title="Tipo de Vivienda Familiar (Ocupadas vs No Ocupadas)"
           description={`Azul: ocupadas · Gris: no ocupadas · Total: ${fmtInt(tot)} viviendas.`}
-          infoTitle="Tipología de Vivienda Familiar"
-          infoText="Columnas apiladas por tipo de vivienda: la parte azul indica viviendas ocupadas y la superior gris indica no ocupadas."
+          info={{
+            title: 'Tipología de Vivienda',
+            badge: `Total: ${fmtInt(tot)}`,
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Ocupadas', color: 'var(--accent-ink)' },
+                { label: 'No ocupadas', color: 'var(--ink-muted)' },
+              ],
+            },
+            summary: 'Columnas apiladas con la proporción de viviendas ocupadas y desocupadas por tipo.',
+            steps: [
+              { icon: Home, title: 'Comparar tipologías', text: 'Contrasta casas, apartamentos, quintas, ranchos y viviendas indígenas.' },
+              { icon: Building2, title: 'Leer ocupación', text: 'La sección azul refleja viviendas habitadas; la superior gris, no ocupadas.' },
+              { icon: MousePointerClick, title: 'Detalle exacto', text: 'Pasa el cursor sobre cada barra para ver el desglose numérico.' },
+            ],
+          }}
           allowSvgExport
         >
           <svg className="hist-svg" viewBox={`0 0 ${tvW} ${tvH}`}>
@@ -119,7 +153,7 @@ export default function ViviendaPage() {
               const bw = colW - 28;
               const yTop = padT + (plotH - hTot);
               return (
-                <g key={d.key} style={{ cursor: 'pointer' }}>
+                <g key={d.key} className="u-pointer">
                   <title>{`${d.label}: ${fmtInt(d.sum)} (${fmtPct(d.sum / tot)}) · Ocupadas: ${fmtInt(d.oc)} · No ocupadas: ${fmtInt(d.no)}`}</title>
                   <rect x={x} y={yTop} width={bw} height={hNo} rx="3" fill="var(--ink-muted)" />
                   <rect x={x} y={yTop + hNo} width={bw} height={hOc} rx="3" fill="var(--accent-ink)" />
@@ -141,10 +175,21 @@ export default function ViviendaPage() {
         <ChartPanel
           title="Condición de Ocupación (100%)"
           description="Cada bloque equivale al 1% del parque habitacional."
-          infoTitle="Condición de Ocupación (Waffle 10×10)"
-          infoText="Cada cuadro representa el 1% del parque habitacional. Debajo se resume el estado físico (construidas vs en construcción) y la tasa de ocupación nacional."
+          info={{
+            title: 'Waffle de Ocupación',
+            badge: '100 bloques = 100%',
+            visual: {
+              kind: 'legend',
+              items: occSegments.map((s) => ({ label: s.label, color: s.color })),
+            },
+            summary: 'Representación proporcional del parque habitacional según su condición de uso.',
+            steps: [
+              { icon: LayoutGrid, title: 'Lectura intuitiva', text: 'Cada cuadro de la cuadrícula 10×10 equivale al 1% de las viviendas.' },
+              { icon: Hammer, title: 'Estado físico', text: 'La tira inferior resume viviendas construidas, en obra y tasa nacional.' },
+            ],
+          }}
         >
-          <div className="waffle-wrap" style={{ marginBottom: 12 }}>
+          <div className="waffle-wrap u-mb-12">
             <WaffleChart segments={occSegments} />
             <div className="waffle-legend">
               {occSegments.map((s) => (

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { ArrowLeft, Home, Info } from 'lucide-react';
+import { APP_CONFIG } from '../../core/config/env';
 import { fmtInt, fmtPct } from '../../core/data/aggregator';
 import type { GeoFeatureSvg } from '../../core/data/types';
 
@@ -44,7 +46,7 @@ export function DonutChart({
             strokeDasharray={`${len} ${circ - len}`}
             strokeDashoffset={-curOffset}
             transform={`rotate(-90 ${cx} ${cy})`}
-            style={{ cursor: 'pointer' }}
+            className="u-pointer"
           >
             <title>{`${seg.label}: ${fmtInt(seg.value)} (${fmtPct(frac)})`}</title>
           </circle>
@@ -126,7 +128,7 @@ export function HistogramChart({
         const y = padT + (plotH - bh);
         const pct = totalForPct ? fmtPct(v / totalForPct) : '';
         return (
-          <g key={labels[i]} style={{ cursor: 'pointer' }}>
+          <g key={labels[i]} className="u-pointer">
             <title>{`${labels[i]}: ${fmtInt(v)} (${pct})`}</title>
             <rect x={x} y={y} width={bw} height={bh} rx="4" fill={color} />
             <text x={x + bw / 2} y={y - 6} textAnchor="middle" fontFamily="IBM Plex Mono" fontSize="10.5" fontWeight="600" fill="var(--ink-secondary)">
@@ -181,7 +183,7 @@ export function RadarChart({
       {axes.map((ax, i) => {
         const [x, y] = pt(i, ax.val);
         return (
-          <circle key={ax.label} cx={x} cy={y} r="4.5" fill="var(--accent-ink)" stroke="var(--paper-sheet)" strokeWidth="1.5" style={{ cursor: 'pointer' }}>
+          <circle key={ax.label} cx={x} cy={y} r="4.5" fill="var(--accent-ink)" stroke="var(--paper-sheet)" strokeWidth="1.5" className="u-pointer">
             <title>{`${ax.label}: ${fmtPct(ax.val)} (Nac: ${fmtPct(ax.nat)})`}</title>
           </circle>
         );
@@ -229,7 +231,7 @@ export function LollipopList({
             <div className="lollipop-dot" style={{ left: `${Math.min(100, it.pct * 100)}%` }} />
             <div className="lollipop-nat" style={{ left: `${Math.min(100, it.natPct * 100)}%` }} />
           </div>
-          <span className="num" style={{ textAlign: 'right', fontWeight: 700 }}>
+          <span className="num u-num-right">
             {fmtPct(it.pct)}
           </span>
         </div>
@@ -238,48 +240,247 @@ export function LollipopList({
   );
 }
 
+interface MapHoverTip {
+  x: number;
+  y: number;
+  title: string;
+  value?: string;
+  sub?: string;
+}
+
 export function ChoroplethMap({
   viewBox,
   features,
+  esequibo,
+  contextPaths,
+  lakePath,
+  showContext = false,
   selectedCode,
   onSelect,
   formatVal,
   metricLabel,
+  legendLabel,
+  customColorFor,
+  customLegend,
+  missingNotice,
+  levelKey = 'national',
+  levelDepth = 0,
+  backLabel,
+  onBack,
+  onReset,
 }: {
   viewBox: string;
-  features: Array<GeoFeatureSvg & { val: number; pob?: number }>;
+  features: Array<GeoFeatureSvg & { val: number; pob?: number; hasData?: boolean }>;
+  esequibo?: { name: string; d: string };
+  contextPaths?: string[];
+  lakePath?: string;
+  showContext?: boolean;
   selectedCode?: string;
   onSelect: (code: string) => void;
   formatVal: (v: number) => string;
   metricLabel: string;
+  legendLabel?: string;
+  customColorFor?: (v: number) => string;
+  customLegend?: ReactNode;
+  missingNotice?: string;
+  levelKey?: string;
+  levelDepth?: number;
+  backLabel?: string;
+  onBack?: () => void;
+  onReset?: () => void;
 }) {
-  const vals = features.map((f) => f.val);
-  const minV = vals.length ? Math.min(...vals) : 0;
-  const maxV = vals.length ? Math.max(...vals) : 1;
+  const uid = useId().replace(/:/g, '');
+  const fadeHGradId = `mapFadeH-${uid}`;
+  const fadeVGradId = `mapFadeV-${uid}`;
+  const fadeHMaskId = `mapMaskH-${uid}`;
+  const fadeVMaskId = `mapMaskV-${uid}`;
+  const stageRef = useRef<HTMLDivElement>(null);
+  const prevDepthRef = useRef(levelDepth);
+  const [animClass, setAnimClass] = useState<'map-anim-in' | 'map-anim-out' | ''>('');
+  const [tip, setTip] = useState<MapHoverTip | null>(null);
+
+  useEffect(() => {
+    if (levelDepth > prevDepthRef.current) setAnimClass('map-anim-in');
+    else if (levelDepth < prevDepthRef.current) setAnimClass('map-anim-out');
+    else setAnimClass('');
+    prevDepthRef.current = levelDepth;
+    setTip(null);
+  }, [levelDepth, levelKey]);
+
+  const validVals = features.filter((f) => f.hasData !== false).map((f) => f.val);
+  const minV = validVals.length ? Math.min(...validVals) : 0;
+  const maxV = validVals.length ? Math.max(...validVals) : 1;
   const colorFor = (v: number) => {
+    if (customColorFor) return customColorFor(v);
     const ratio = maxV === minV ? 0.5 : (v - minV) / (maxV - minV);
     return `var(--map-${Math.min(4, Math.floor(ratio * 5))})`;
   };
 
+  const handleMove = (e: MouseEvent, info: Omit<MapHoverTip, 'x' | 'y'>) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const clampedX = Math.min(Math.max(rawX, 90), rect.width - 90);
+    setTip({ x: clampedX, y: Math.max(rawY - 14, 16), ...info });
+  };
+
   return (
-    <div className="map-stage">
-      <svg className="ven-map-svg" viewBox={viewBox} role="img" aria-label={metricLabel}>
+    <div ref={stageRef} className="map-stage" onMouseLeave={() => setTip(null)}>
+      {onBack && backLabel && (
+        <div className="map-nav-overlay">
+          <button type="button" className="map-back-btn" onClick={onBack} title={`Volver a ${backLabel}`}>
+            <ArrowLeft size={14} strokeWidth={2.2} />
+            <span>{backLabel}</span>
+          </button>
+          {onReset && levelDepth >= 2 && (
+            <button type="button" className="map-home-btn" onClick={onReset} title="Volver a toda Venezuela" aria-label="Volver a toda Venezuela">
+              <Home size={13} strokeWidth={2.1} />
+              <span>Venezuela</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      <svg
+        key={levelKey}
+        className={`ven-map-svg ${animClass}`.trim()}
+        viewBox={viewBox}
+        role="img"
+        aria-label={metricLabel}
+      >
+        {showContext && contextPaths && contextPaths.length > 0 && (
+          <>
+            <defs>
+              <linearGradient id={fadeHGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="black" stopOpacity="0" />
+                <stop offset="3.5%" stopColor="white" stopOpacity="1" />
+                <stop offset="96.5%" stopColor="white" stopOpacity="1" />
+                <stop offset="100%" stopColor="black" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id={fadeVGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="black" stopOpacity="0" />
+                <stop offset="4%" stopColor="white" stopOpacity="1" />
+                <stop offset="96%" stopColor="white" stopOpacity="1" />
+                <stop offset="100%" stopColor="black" stopOpacity="0" />
+              </linearGradient>
+              <mask id={fadeHMaskId}>
+                <rect x="-130" y="0" width="1070" height="582" fill={`url(#${fadeHGradId})`} />
+              </mask>
+              <mask id={fadeVMaskId}>
+                <rect x="-130" y="0" width="1070" height="582" fill={`url(#${fadeVGradId})`} />
+              </mask>
+            </defs>
+            <g mask={`url(#${fadeHMaskId})`} className="map-context-layer" aria-hidden="true">
+              <g mask={`url(#${fadeVMaskId})`}>
+                <rect x="-260" y="-40" width="1380" height="700" fill="var(--map-sea)" />
+                {contextPaths.map((d, idx) => (
+                  <path key={idx} d={d} className="map-neighbor-path" />
+                ))}
+                {lakePath && <path d={lakePath} fill="var(--map-sea)" />}
+                <text x="340" y="34" textAnchor="middle" className="map-geo-label map-geo-water">
+                  MAR CARIBE
+                </text>
+                <text x="745" y="96" textAnchor="middle" className="map-geo-label map-geo-water">
+                  OCÉANO ATLÁNTICO
+                </text>
+                <text x="78" y="395" textAnchor="middle" className="map-geo-label">
+                  COLOMBIA
+                </text>
+                <text x="556" y="546" textAnchor="middle" className="map-geo-label">
+                  BRASIL
+                </text>
+              </g>
+            </g>
+          </>
+        )}
+        {esequibo && (
+          <path
+            className="ven-esequibo-path"
+            d={esequibo.d}
+            onMouseMove={(e) =>
+              handleMove(e, {
+                title: esequibo.name,
+                sub: 'Sin datos censales en este corte',
+              })
+            }
+            onMouseLeave={() => setTip(null)}
+          />
+        )}
         {features.map((f) => {
-          const isSel = selectedCode === f.cod;
+          const noData = f.hasData === false;
+          const isSel = !noData && selectedCode === f.cod;
           const isDim = Boolean(selectedCode) && !isSel;
           return (
             <path
               key={f.cod}
-              className={`ven-state-path ${isSel ? 'selected' : ''} ${isDim ? 'dimmed' : ''}`}
+              className={
+                noData
+                  ? `ven-nodata-path ${isDim ? 'dimmed' : ''}`
+                  : `ven-state-path ${isSel ? 'selected' : ''} ${isDim ? 'dimmed' : ''}`
+              }
               d={f.d}
-              fill={colorFor(f.val)}
-              onClick={() => onSelect(f.cod)}
-            >
-              <title>{`${f.name} · ${metricLabel}: ${formatVal(f.val)}${f.pob !== undefined ? ` (${fmtInt(f.pob)} hab.)` : ''}`}</title>
-            </path>
+              fill={noData ? 'var(--map-nodata)' : colorFor(f.val)}
+              onClick={noData ? undefined : () => onSelect(f.cod)}
+              onMouseMove={(e) =>
+                handleMove(
+                  e,
+                  noData
+                    ? { title: f.name, sub: 'Sin datos en este corte' }
+                    : {
+                        title: f.name,
+                        value: `${metricLabel}: ${formatVal(f.val)}`,
+                        sub: f.pob !== undefined && metricLabel !== 'Población Total' ? `${fmtInt(f.pob)} habitantes` : undefined,
+                      }
+                )
+              }
+              onMouseLeave={() => setTip(null)}
+            />
           );
         })}
       </svg>
+
+      {customLegend ? (
+        <div className="map-legend-float" aria-label={`Escala de ${metricLabel}`}>
+          {customLegend}
+        </div>
+      ) : legendLabel ? (
+        <div className="map-legend-float" aria-label={`Escala de ${legendLabel}`}>
+          <span>Menor</span>
+          <div className="legend-swatches">
+            <span className="map-swatch-0" />
+            <span className="map-swatch-1" />
+            <span className="map-swatch-2" />
+            <span className="map-swatch-3" />
+            <span className="map-swatch-4" />
+          </div>
+          <span>Mayor ({legendLabel})</span>
+        </div>
+      ) : null}
+
+      {missingNotice && (
+        <div className="map-missing-notice" role="note">
+          <Info size={12} strokeWidth={2.2} />
+          <span>{missingNotice}</span>
+        </div>
+      )}
+
+      <div className="map-attribution" aria-hidden="true">
+        <img
+          src={APP_CONFIG.watermarkUrl}
+          alt=""
+          className="map-watermark-img"
+        />
+        <span className="map-source-caption">Fuente: INE · Censo Básico 2024</span>
+      </div>
+
+      {tip && (
+        <div className="map-float-tooltip" style={{ left: tip.x, top: tip.y }} role="status">
+          <div className="map-tip-title">{tip.title}</div>
+          {tip.value && <div className="map-tip-val">{tip.value}</div>}
+          {tip.sub && <div className="map-tip-sub">{tip.sub}</div>}
+        </div>
+      )}
     </div>
   );
 }

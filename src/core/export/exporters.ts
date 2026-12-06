@@ -1,5 +1,3 @@
-import writeXlsxFile from 'write-excel-file';
-
 export interface ExportColumn {
   key: string;
   label: string;
@@ -48,6 +46,7 @@ export async function exportRowsToExcel(
     })
   );
 
+  const { default: writeXlsxFile } = await import('write-excel-file');
   await writeXlsxFile([headerRow, ...dataRows], {
     fileName: filename.endsWith('.xlsx') ? filename : `${filename}.xlsx`,
   });

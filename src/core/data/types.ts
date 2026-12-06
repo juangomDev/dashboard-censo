@@ -25,6 +25,12 @@ export interface GeoFeatureSvg {
 export interface GeoAdmin1Payload {
   viewBox: string;
   data: GeoFeatureSvg[];
+  esequibo?: {
+    name: string;
+    d: string;
+  };
+  context?: string[];
+  lake?: string;
 }
 
 export interface GeoGroupedPayload {

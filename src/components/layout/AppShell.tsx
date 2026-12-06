@@ -1,5 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  BarChart3,
+  Building2,
+  Database,
+  Droplets,
+  GitCompare,
+  GraduationCap,
+  Home,
+  Map as MapIcon,
+  Settings,
+  UserCheck,
+  Users,
+  Wifi,
+} from 'lucide-react';
 import { APP_CONFIG } from '../../core/config/env';
 import { clearSession, getAuthUser } from '../../core/auth/sessionStore';
 import { useCensusTable } from '../../core/data/censusApi';
@@ -16,15 +30,15 @@ import { useGeoParams } from '../../core/data/useGeoParams';
 import { exportRowsToCsv, exportRowsToExcel, type ExportColumn } from '../../core/export/exporters';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Panorama y Mapa', end: true },
-  { to: '/demografia', label: 'Demografía y Pirámide' },
-  { to: '/educacion', label: 'Educación y Conyugal' },
-  { to: '/vivienda', label: 'Vivienda Física' },
-  { to: '/servicios', label: 'Servicios Básicos' },
-  { to: '/hogares', label: 'Hogares y TIC' },
-  { to: '/analisis', label: 'Análisis y Brechas' },
-  { to: '/comparar', label: 'Comparar' },
-  { to: '/datos', label: 'Datos' },
+  { to: '/', label: 'Panorama', icon: MapIcon, end: true },
+  { to: '/demografia', label: 'Demografía', icon: Users },
+  { to: '/educacion', label: 'Educación', icon: GraduationCap },
+  { to: '/vivienda', label: 'Vivienda', icon: Home },
+  { to: '/servicios', label: 'Servicios', icon: Droplets },
+  { to: '/hogares', label: 'Hogares y TIC', icon: Wifi },
+  { to: '/analisis', label: 'Análisis', icon: BarChart3 },
+  { to: '/comparar', label: 'Comparar', icon: GitCompare },
+  { to: '/datos', label: 'Datos', icon: Database },
 ];
 
 const TERRITORIO_EXPORT_COLS: ExportColumn[] = [
@@ -164,48 +178,49 @@ export function AppShell({ onLogout }: { onLogout?: () => void }) {
         <div className="banner-inner">
           <Link to="/" className="banner-logo-link" onClick={resetGeo} title="Volver al nivel nacional">
             <img
-              src={`${APP_CONFIG.basePath}banner.jpeg`}
+              src={APP_CONFIG.bannerUrl}
               alt="Ministerio del Poder Popular de Planificación — Instituto Nacional de Estadística"
               className="banner-img"
             />
           </Link>
+          <img src={APP_CONFIG.bannerRightUrl} alt="INE" className="banner-right-img" />
         </div>
       </header>
 
       <nav className="theme-nav" aria-label="Dimensiones del Censo 2024">
         <div className="theme-nav-inner">
           <div className="tabs-track">
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={`${item.to}${queryString}`}
-                end={item.end}
-                className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={`${item.to}${queryString}`}
+                  end={item.end}
+                  className={({ isActive }) => `tab-btn${isActive ? ' active' : ''}`}
+                >
+                  <Icon size={14} strokeWidth={2.1} />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
           </div>
 
           <div className="nav-actions">
             <div className="more-menu-wrap" ref={moreRef}>
               <button
                 type="button"
-                className="btn-nav btn-nav-icon"
+                className="btn-nav-gear"
                 aria-haspopup="menu"
                 aria-expanded={moreOpen}
-                aria-label="Más opciones"
-                title="Opciones (Enlace, PDF, CSV, Excel, Tema)"
+                aria-label="Configuración y opciones"
+                title="Configuración (Enlace, PDF, CSV, Excel, Tema)"
                 onClick={(e) => {
                   e.stopPropagation();
                   setMoreOpen((v) => !v);
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                  <circle cx="12" cy="5" r="2" />
-                  <circle cx="12" cy="12" r="2" />
-                  <circle cx="12" cy="19" r="2" />
-                </svg>
+                <Settings size={18} strokeWidth={2.1} />
               </button>
 
               {moreOpen && (
@@ -293,6 +308,7 @@ export function AppShell({ onLogout }: { onLogout?: () => void }) {
           </div>
         </div>
       </nav>
+      {isComparar && <div className="tricolor-divider" aria-hidden="true" />}
 
       <div className="app-shell">
         <main className="main-canvas">
@@ -329,29 +345,41 @@ export function AppShell({ onLogout }: { onLogout?: () => void }) {
                   </nav>
                   <div className="territory-title-row">
                     <h1 className="territory-title">{meta.name}</h1>
-                    <span className="level-badge">{meta.level}</span>
                   </div>
                 </div>
 
                 <div className="inline-stats" aria-label="Resumen de cifras del territorio">
-                  <div className="stat-inline">
-                    <span className="stat-inline-lbl">Población</span>
+                  <div className="stat-inline stat-accent tone-blue">
+                    <span className="stat-inline-lbl">
+                      <Users size={15} strokeWidth={2.3} />
+                      <span>Población</span>
+                    </span>
                     <span className="stat-inline-val">{fmtInt(totPob)}</span>
                   </div>
-                  <div className="stat-inline">
-                    <span className="stat-inline-lbl">Viviendas</span>
+                  <div className="stat-inline stat-accent tone-teal">
+                    <span className="stat-inline-lbl">
+                      <Home size={15} strokeWidth={2.3} />
+                      <span>Viviendas</span>
+                    </span>
                     <span className="stat-inline-val">{fmtInt(totViv)}</span>
                   </div>
-                  <div className="stat-inline">
-                    <span className="stat-inline-lbl">Hogares</span>
+                  <div className="stat-inline stat-accent tone-emerald">
+                    <span className="stat-inline-lbl">
+                      <Building2 size={15} strokeWidth={2.3} />
+                      <span>Hogares</span>
+                    </span>
                     <span className="stat-inline-val">{fmtInt(totHog)}</span>
                   </div>
-                  <div className="stat-inline">
-                    <span className="stat-inline-lbl">Pers./Hogar</span>
+                  <div className="stat-inline stat-accent tone-amber">
+                    <span className="stat-inline-lbl">
+                      <UserCheck size={15} strokeWidth={2.3} />
+                      <span>Pers./Hogar</span>
+                    </span>
                     <span className="stat-inline-val">{fmtDec(persHogar)}</span>
                   </div>
                 </div>
               </header>
+              <div className="tricolor-divider" aria-hidden="true" />
 
               <div className="geo-filter-bar" role="region" aria-label="Filtros territoriales">
                 <div className="geo-filter-selects">

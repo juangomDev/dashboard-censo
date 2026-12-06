@@ -31,7 +31,7 @@ export function LoginGate({ onSuccess, reason }: LoginGateProps) {
     <div className="login-backdrop">
       <div className="login-card">
         <img
-          src={`${APP_CONFIG.basePath}banner.jpeg`}
+          src={APP_CONFIG.bannerUrl}
           alt="INE Venezuela"
           className="login-banner"
         />

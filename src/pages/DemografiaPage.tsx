@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Baby, Briefcase, Calendar, Clock, Gauge, HeartHandshake, MousePointerClick, Scale, TrendingUp, Users } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import { DonutChart } from '../components/charts/SvgCharts';
 import {
@@ -57,8 +58,26 @@ export default function DemografiaPage() {
       <ChartPanel
         title="Pirámide de Población por Edad y Sexo"
         description="18 grupos quinquenales (0–4 hasta 85+ años) · Pasa el cursor sobre cada barra."
-        infoTitle="¿Cómo leer la pirámide?"
-        infoText="Una base ancha refleja alta natalidad; un ensanchamiento central (20–54 años) indica bono demográfico en edad productiva; una cúspide mayor a la derecha evidencia mayor longevidad femenina. La línea punteada marca el perfil nacional."
+        info={{
+          title: 'Guía de la pirámide',
+          badge: `Modo: ${isPct ? 'Porcentaje (%)' : 'Absolutos'}`,
+          visual: {
+            kind: 'legend',
+            items: [
+              { label: 'Hombres', color: 'var(--male-color)' },
+              { label: 'Mujeres', color: 'var(--female-color)' },
+              { label: 'Perfil Nacional', color: 'var(--ink-primary)', dashed: true },
+            ],
+          },
+          summary: isPct
+            ? 'Cada barra muestra el peso porcentual del grupo etario comparado contra la línea nacional.'
+            : 'Muestra la cantidad exacta de personas por grupo de edad y sexo en el territorio.',
+          steps: [
+            { icon: Users, title: 'Comparar sexos', text: 'Izquierda muestra hombres; derecha muestra mujeres por quinquenio.' },
+            { icon: TrendingUp, title: 'Leer la silueta', text: 'Base ancha = alta natalidad; centro ancho = bono demográfico.' },
+            { icon: MousePointerClick, title: 'Inspeccionar barras', text: 'Pasa el cursor sobre cualquier barra para ver cifras exactas.' },
+          ],
+        }}
         allowSvgExport
         headerRight={
           <div className="segmented">
@@ -73,10 +92,10 @@ export default function DemografiaPage() {
       >
         <div className="pyramid-legend">
           <span className="legend-dot">
-            <span className="swatch" style={{ background: 'var(--male-color)' }} /> Hombres ({fmtPct(A.hombres / (A.total || 1))})
+            <span className="swatch swatch-male" /> Hombres ({fmtPct(A.hombres / (A.total || 1))})
           </span>
           <span className="legend-dot">
-            <span className="swatch" style={{ background: 'var(--female-color)' }} /> Mujeres ({fmtPct(A.mujeres / (A.total || 1))})
+            <span className="swatch swatch-female" /> Mujeres ({fmtPct(A.mujeres / (A.total || 1))})
           </span>
           {isPct && (
             <span className="legend-dot">
@@ -129,7 +148,7 @@ export default function DemografiaPage() {
           )}
         </svg>
 
-        <div className="stat-ledger no-bottom cols-4" style={{ marginTop: 10 }}>
+        <div className="stat-ledger no-bottom cols-4 u-mt-10">
           <div className="ledger-item"><span className="ledger-lbl">Total Población</span><span className="ledger-val">{fmtInt(A.total)}</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Grupo Modal</span><span className="ledger-val">{AGE_LABELS[A.modalIdx]} años</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Jóvenes (0–14)</span><span className="ledger-val">{fmtPct(A.pctJovenes)}</span></div>
@@ -141,8 +160,26 @@ export default function DemografiaPage() {
         <ChartPanel
           title="Composición por Sexo"
           description="Relación hombres / mujeres en el territorio."
-          infoTitle="Composición por Sexo"
-          infoText="Muestra la proporción de hombres y mujeres, el Índice de Masculinidad general (H / 100 M), la Edad Mediana estimada y la Razón de Dependencia total."
+          info={{
+            title: 'Composición por Sexo',
+            badge: `Base: ${fmtCompact(A.total)}`,
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: 'Hombres', color: 'var(--male-color)' },
+                { label: 'Mujeres', color: 'var(--female-color)' },
+              ],
+            },
+            summary: 'Resume el equilibrio entre hombres y mujeres junto con la edad mediana y dependencia.',
+            steps: [
+              { icon: Scale, title: 'Masculinidad', text: 'Valores > 100 indican mayoría masculina; < 100 mayoría femenina.' },
+              { icon: Calendar, title: 'Edad Mediana', text: 'Edad que divide a la población en dos mitades iguales.' },
+            ],
+            formula: {
+              label: 'Índice de Masculinidad',
+              expr: '(Hombres ÷ Mujeres) × 100',
+            },
+          }}
           allowSvgExport
         >
           <div className="donut-wrap">
@@ -156,14 +193,14 @@ export default function DemografiaPage() {
             />
             <div className="donut-legend">
               <div className="hbar-head">
-                <span><span className="swatch" style={{ background: 'var(--male-color)' }} /> Hombres</span>
+                <span><span className="swatch swatch-male" /> Hombres</span>
                 <span className="hbar-nums">{fmtInt(A.hombres)} ({fmtPct(A.hombres / (A.total || 1))})</span>
               </div>
               <div className="hbar-head">
-                <span><span className="swatch" style={{ background: 'var(--female-color)' }} /> Mujeres</span>
+                <span><span className="swatch swatch-female" /> Mujeres</span>
                 <span className="hbar-nums">{fmtInt(A.mujeres)} ({fmtPct(A.mujeres / (A.total || 1))})</span>
               </div>
-              <div className="stat-ledger no-bottom" style={{ marginTop: 6 }}>
+              <div className="stat-ledger no-bottom u-mt-6">
                 <div className="ledger-item"><span className="ledger-lbl">Edad Mediana</span><span className="ledger-val">{fmtDec(A.edadMediana, 1)} años</span></div>
                 <div className="ledger-item"><span className="ledger-lbl">Dependencia</span><span className="ledger-val">{fmtDec(A.razonDependencia, 1)}</span></div>
               </div>
@@ -174,26 +211,54 @@ export default function DemografiaPage() {
         <ChartPanel
           title="Grandes Grupos Etarios"
           description="Estructura joven, activa y adulto mayor."
-          infoTitle="Grandes Grupos Etarios"
-          infoText="Resume la población en tres bloques funcionales: infancia (0–14), edad potencialmente activa (15–64) y adultos mayores (65+)."
+          info={{
+            title: 'Grandes Grupos Etarios',
+            badge: '3 bloques',
+            visual: {
+              kind: 'legend',
+              items: [
+                { label: '0–14 años', color: '#397DC2' },
+                { label: '15–64 años', color: 'var(--male-color)' },
+                { label: '65+ años', color: 'var(--female-color)' },
+              ],
+            },
+            summary: 'Agrupa los 18 quinquenios en tres grandes etapas funcionales de la vida.',
+            steps: [
+              { icon: Baby, title: 'Infancia (0–14)', text: 'Demanda escolar, pediátrica y recreativa.' },
+              { icon: Briefcase, title: 'Edad activa (15–64)', text: 'Fuerza potencial de trabajo y producción.' },
+              { icon: HeartHandshake, title: 'Adulto mayor (65+)', text: 'Población en etapa de retiro y cuidados.' },
+            ],
+          }}
         >
-          <div className="stacked-bar" style={{ marginBottom: 12 }}>
+          <div className="stacked-bar u-mb-12">
             <div className="stacked-seg" style={{ width: `${A.pctJovenes * 100}%`, background: '#397DC2' }} title={`0–14 años: ${fmtPct(A.pctJovenes)}`} />
             <div className="stacked-seg" style={{ width: `${A.pctAdultos * 100}%`, background: 'var(--male-color)' }} title={`15–64 años: ${fmtPct(A.pctAdultos)}`} />
             <div className="stacked-seg" style={{ width: `${A.pctMayores * 100}%`, background: 'var(--female-color)' }} title={`65+ años: ${fmtPct(A.pctMayores)}`} />
           </div>
           <div className="hbar-list">
-            <div className="hbar-head"><span><span className="swatch" style={{ background: '#397DC2' }} /> <strong>0–14 años</strong> (Infancia)</span><span className="hbar-nums">{fmtPct(A.pctJovenes)}</span></div>
-            <div className="hbar-head"><span><span className="swatch" style={{ background: 'var(--male-color)' }} /> <strong>15–64 años</strong> (Edad activa)</span><span className="hbar-nums">{fmtPct(A.pctAdultos)}</span></div>
-            <div className="hbar-head"><span><span className="swatch" style={{ background: 'var(--female-color)' }} /> <strong>65 y más</strong> (Adulto mayor)</span><span className="hbar-nums">{fmtPct(A.pctMayores)}</span></div>
+            <div className="hbar-head"><span><span className="swatch swatch-youth" /> <strong>0–14 años</strong> (Infancia)</span><span className="hbar-nums">{fmtPct(A.pctJovenes)}</span></div>
+            <div className="hbar-head"><span><span className="swatch swatch-male" /> <strong>15–64 años</strong> (Edad activa)</span><span className="hbar-nums">{fmtPct(A.pctAdultos)}</span></div>
+            <div className="hbar-head"><span><span className="swatch swatch-female" /> <strong>65 y más</strong> (Adulto mayor)</span><span className="hbar-nums">{fmtPct(A.pctMayores)}</span></div>
           </div>
         </ChartPanel>
 
         <ChartPanel
           title="Indicadores Demográficos Avanzados"
           description="Índices derivados de la estructura por edad y sexo."
-          infoTitle="Indicadores Demográficos Avanzados"
-          infoText="Envejecimiento (65+ por cada 100 menores de 15), Mujeres en Edad Fértil (15–49), Dependencia Juvenil/Vejez y Masculinidad por etapa con línea de paridad en 100."
+          info={{
+            title: 'Indicadores Avanzados',
+            badge: '4 índices',
+            summary: 'Índices estadísticos derivados directamente de los 18 grupos quinquenales.',
+            steps: [
+              { icon: Clock, title: 'Envejecimiento', text: 'Adultos mayores (65+) por cada 100 niños menores de 15 años.' },
+              { icon: Gauge, title: 'Dependencia', text: 'Carga potencial de jóvenes y mayores sobre la población 15–64.' },
+              { icon: Users, title: 'Masculinidad por etapa', text: 'La línea vertical marca la paridad exacta (100 H / 100 M).' },
+            ],
+            formula: {
+              label: 'Razón de Dependencia',
+              expr: '[(Pob. 0–14 + Pob. 65+) ÷ Pob. 15–64] × 100',
+            },
+          }}
         >
           <div className="stat-ledger no-top cols-4">
             <div className="ledger-item" title="Adultos mayores (65+) por cada 100 menores de 15 años">
@@ -218,7 +283,7 @@ export default function DemografiaPage() {
             </div>
           </div>
           <div className="hbar-list">
-            <div className="hbar-head" style={{ marginBottom: 2 }}>
+            <div className="hbar-head u-mb-2">
               <span className="ledger-lbl">Índice de Masculinidad por Etapa (H / 100 M)</span>
             </div>
             {[
@@ -231,7 +296,7 @@ export default function DemografiaPage() {
                   <span className="hbar-label">{row.lbl}</span>
                   <span className="hbar-nums"><strong>{fmtDec(row.v, 1)}</strong> H / 100 M</span>
                 </div>
-                <div className="bar-track" style={{ height: 8, overflow: 'visible' }}>
+                <div className="bar-track bar-track-sm">
                   <div className="bar-fill" style={{ width: `${Math.min(100, (row.v / 120) * 100)}%`, background: row.c }} />
                   <div className="bar-ref-line" style={{ left: `${(100 / 120) * 100}%` }} title="Paridad 100 H / 100 M" />
                 </div>

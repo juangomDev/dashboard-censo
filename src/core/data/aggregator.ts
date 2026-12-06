@@ -26,6 +26,20 @@ export function filterRowsByGeo<T extends GeoRowBase>(rows: readonly T[], geo: G
   });
 }
 
+export function groupRowsByKey<T extends GeoRowBase>(
+  rows: readonly T[],
+  key: 'cod_entidad' | 'cod_municipio' | 'cod_parroquia'
+): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const r of rows) {
+    const k = r[key];
+    const bucket = map.get(k);
+    if (bucket) bucket.push(r);
+    else map.set(k, [r]);
+  }
+  return map;
+}
+
 export function sumColumns(rows: readonly GeoRowBase[]): Record<string, number> {
   const sums: Record<string, number> = {};
   for (const r of rows) {
@@ -48,13 +62,13 @@ export function safeDiv(numerator: number, denominator: number): number {
 
 export function getTerritoryMeta(rows: readonly GeoRowBase[], geo: GeoFilter): {
   name: string;
-  level: 'NACIONAL' | 'ENTIDAD FEDERAL' | 'MUNICIPIO' | 'PARROQUIA';
+  level: '' | 'ENTIDAD FEDERAL' | 'MUNICIPIO' | 'PARROQUIA';
   entName: string;
   munName: string;
   parName: string;
 } {
   if (!geo.ent) {
-    return { name: 'Venezuela (Total Nacional)', level: 'NACIONAL', entName: '', munName: '', parName: '' };
+    return { name: 'Venezuela', level: '', entName: '', munName: '', parName: '' };
   }
   const sample = filterRowsByGeo(rows, geo)[0];
   const entName = sample?.entidad ?? geo.ent;

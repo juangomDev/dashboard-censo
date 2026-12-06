@@ -31,7 +31,7 @@ export async function fetchCensusTable(key: CensusTableKey): Promise<GeoRowBase[
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const url = `${APP_CONFIG.apiBaseUrl}/t/${encodeURIComponent(shortCode)}?format=rows&limit=5000`;
+  const url = `${APP_CONFIG.apiBaseUrl}/t/${encodeURIComponent(shortCode)}?raw=true`;
   const res = await fetch(url, { headers });
 
   if (res.status === 401 || res.status === 403) {
@@ -73,8 +73,8 @@ async function fetchJsonAsset<T>(relativePath: string): Promise<T> {
 
 export function useGeoAdmin1() {
   return useQuery({
-    queryKey: ['geo-map', 'admin1'],
-    queryFn: () => fetchJsonAsset<GeoAdmin1Payload>('geo/ven_admin1.json'),
+    queryKey: ['geo-map', 'admin1', 'v4'],
+    queryFn: () => fetchJsonAsset<GeoAdmin1Payload>('geo/ven_admin1.json?v=4'),
     staleTime: Infinity,
   });
 }

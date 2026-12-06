@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, CircleDot, MousePointerClick, ScatterChart } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../components/charts/ChartPanel';
 import {
   computeDemografia,
@@ -169,8 +170,27 @@ export default function AnalisisPage() {
       <ChartPanel
         title={`Correlación entre Indicadores (${scopeLabel})`}
         description="Cruza dos variables censales · Haz clic en cualquier burbuja para entrar."
-        infoTitle="Gráfico de Dispersión y Correlación (r)"
-        infoText="Cada burbuja es un territorio (su tamaño refleja la población). Las líneas punteadas marcan el promedio nacional en ambos ejes. El coeficiente r de Pearson (+1 a -1) mide la fuerza de la relación."
+        info={{
+          title: 'Dispersión y Correlación',
+          badge: `${cfgX.short} vs ${cfgY.short}`,
+          visual: {
+            kind: 'legend',
+            items: [
+              { label: 'Territorio', color: 'var(--accent-ink)' },
+              { label: 'Media nacional', color: 'var(--ink-tertiary)', dashed: true },
+            ],
+          },
+          summary: `Cruza ${cfgX.label.toLowerCase()} (eje X) frente a ${cfgY.label.toLowerCase()} (eje Y) en ${units.length} unidades.`,
+          steps: [
+            { icon: ScatterChart, title: 'Leer tendencia', text: 'Si los puntos suben de izquierda a derecha, existe correlación positiva.' },
+            { icon: CircleDot, title: 'Tamaño de burbuja', text: 'El radio es proporcional a la población de cada territorio.' },
+            { icon: MousePointerClick, title: 'Entrar al territorio', text: 'Haz clic en cualquier burbuja para filtrar todo el dashboard.' },
+          ],
+          formula: {
+            label: 'Coeficiente r de Pearson',
+            expr: `r = ${rVal.toFixed(2)}   [rango de −1.00 a +1.00]`,
+          },
+        }}
         allowSvgExport
         headerRight={
           <div className="scatter-controls">
@@ -218,7 +238,7 @@ export default function AnalisisPage() {
           <text x={pL - 6} y={H - pB} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="10" fill="var(--ink-tertiary)">{minY.toFixed(0)}</text>
         </svg>
 
-        <div className="stat-ledger no-bottom cols-4" style={{ marginTop: 8 }}>
+        <div className="stat-ledger no-bottom cols-4 u-mt-8">
           <div className="ledger-item"><span className="ledger-lbl">Correlación (r)</span><span className="ledger-val">{rVal.toFixed(2)}</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Unidades</span><span className="ledger-val">{units.length}</span></div>
           <div className="ledger-item"><span className="ledger-lbl">Media X</span><span className="ledger-val">{meanX.toFixed(1)}{cfgX.unit}</span></div>
@@ -229,8 +249,26 @@ export default function AnalisisPage() {
       <ChartPanel
         title="Brechas vs Promedio Nacional"
         description={geo.ent ? `Diferencia de ${meta.name} en puntos porcentuales (pp).` : 'Selecciona un estado, municipio o parroquia para ver sus brechas.'}
-        infoTitle="Barras Divergentes (Brechas)"
-        infoText="Mide la diferencia en puntos porcentuales (pp) entre el territorio seleccionado y el promedio nacional (eje central 0)."
+        info={{
+          title: 'Barras Divergentes',
+          badge: geo.ent ? meta.name : 'Nivel Nacional',
+          visual: {
+            kind: 'legend',
+            items: [
+              { label: '(+) Sobre nacional', color: 'var(--status-ok)' },
+              { label: '(−) Bajo nacional', color: 'var(--female-color)' },
+            ],
+          },
+          summary: 'Mide la brecha en puntos porcentuales (pp) frente al promedio nacional (eje central 0).',
+          steps: [
+            { icon: ArrowRight, title: 'Hacia la derecha (+)', text: 'Indicadores donde el territorio supera la media nacional.' },
+            { icon: ArrowLeft, title: 'Hacia la izquierda (−)', text: 'Áreas con rezago relativo prioritarias para atención.' },
+          ],
+          formula: {
+            label: 'Brecha en puntos porcentuales',
+            expr: 'Brecha (pp) = (% Territorio − % Nacional)',
+          },
+        }}
       >
         <div className="diverge-list">
           {gaps.map((g) => {
@@ -255,26 +293,26 @@ export default function AnalisisPage() {
           <span className="diverge-explain-title">¿Qué explica esta gráfica?</span>
           <p>
             Mide la <strong>brecha en puntos porcentuales (pp)</strong> entre el territorio elegido y el promedio de toda Venezuela (línea central <code>0 pp</code>).
-            Las barras hacia la <strong style={{ color: 'var(--status-ok)' }}>derecha (+)</strong> muestran indicadores donde el territorio supera la media nacional;
-            hacia la <strong style={{ color: 'var(--female-color)' }}>izquierda (−)</strong> revelan dónde existe rezago relativo para priorizar políticas públicas.
+            Las barras hacia la <strong className="u-text-ok">derecha (+)</strong> muestran indicadores donde el territorio supera la media nacional;
+            hacia la <strong className="u-text-female">izquierda (−)</strong> revelan dónde existe rezago relativo para priorizar políticas públicas.
           </p>
           {geo.ent ? (
             <div className="diverge-summary">
               <div className="ledger-item">
                 <span className="ledger-lbl">Mayor ventaja</span>
-                <span className="ledger-val" style={{ fontSize: 14, color: 'var(--status-ok)' }}>
+                <span className="ledger-val ledger-val-sm u-text-ok">
                   {gaps[0].label} ({gaps[0].diff >= 0 ? '+' : ''}{gaps[0].diff.toFixed(1)} pp)
                 </span>
               </div>
               <div className="ledger-item">
                 <span className="ledger-lbl">Mayor brecha / menor margen</span>
-                <span className="ledger-val" style={{ fontSize: 14, color: gaps[gaps.length - 1].diff < 0 ? 'var(--female-color)' : 'var(--ink-primary)' }}>
+                <span className={`ledger-val ledger-val-sm${gaps[gaps.length - 1].diff < 0 ? ' u-text-female' : ''}`}>
                   {gaps[gaps.length - 1].label} ({gaps[gaps.length - 1].diff >= 0 ? '+' : ''}{gaps[gaps.length - 1].diff.toFixed(1)} pp)
                 </span>
               </div>
             </div>
           ) : (
-            <p style={{ color: 'var(--ink-tertiary)' }}>
+            <p className="u-text-tertiary">
               <em>En nivel Nacional todas las brechas son 0.0 pp. Selecciona un estado, municipio o parroquia para activar el contraste.</em>
             </p>
           )}

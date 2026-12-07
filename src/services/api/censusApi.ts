@@ -7,7 +7,7 @@ import {
   type CensusTableKey,
   type CensusYear,
 } from '../../config/env';
-import { getAccessToken } from '../auth/sessionStore';
+import { clearSession, getAccessToken, refreshBovedaSession } from '../auth/sessionStore';
 import type { GeoRowBase } from '../data/types';
 
 export class ApiAuthError extends Error {
@@ -105,18 +105,86 @@ export async function fetchCensusCatalog(): Promise<CensusEdition[]> {
   return editions;
 }
 
+export type AuthProbeResult =
+  | { status: 'ready' }
+  | { status: 'login' }
+  | { status: 'forbidden' }
+  | { status: 'error'; message: string };
+
+/**
+ * Sonda ligera en vivo contra la tabla `territorio` de la edición por defecto.
+ * Permite que encender o apagar `requireAuth` en Bóveda surta efecto al instante sin recompilar.
+ */
+export async function probeDefaultCensusAuth(shortCodeOverride?: string): Promise<AuthProbeResult> {
+  const shortCode = shortCodeOverride || APP_CONFIG.tables.territorio;
+  const url = `${APP_CONFIG.apiBaseUrl}/t/${encodeURIComponent(shortCode)}?limit=1`;
+
+  const doProbe = async (token: string | null) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(url, { headers });
+  };
+
+  try {
+    let token = getAccessToken();
+
+    if (APP_CONFIG.requireAuth && !token) {
+      token = await refreshBovedaSession();
+      if (!token) return { status: 'login' };
+    }
+
+    let res = await doProbe(token);
+
+    if (res.status === 401) {
+      const refreshed = await refreshBovedaSession();
+      if (refreshed) {
+        res = await doProbe(refreshed);
+      }
+    }
+
+    if (res.ok) return { status: 'ready' };
+    if (res.status === 401) {
+      clearSession();
+      return { status: 'login' };
+    }
+    if (res.status === 403) {
+      return { status: 'forbidden' };
+    }
+    return {
+      status: 'error',
+      message: `El servidor respondió con error ${res.status} al verificar el acceso al Atlas.`,
+    };
+  } catch {
+    return {
+      status: 'error',
+      message: 'No se pudo conectar con el servidor de datos. Verifica tu conexión e intenta de nuevo.',
+    };
+  }
+}
+
 export async function fetchCensusTable(
   key: CensusTableKey,
   year: CensusYear = DEFAULT_CENSUS_YEAR,
   shortCodeOverride?: string
 ): Promise<GeoRowBase[]> {
   const shortCode = shortCodeOverride || APP_CONFIG.tablesByYear[year]?.[key] || APP_CONFIG.tables[key];
-  const token = getAccessToken();
-  const headers: Record<string, string> = { Accept: 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
-
   const url = `${APP_CONFIG.apiBaseUrl}/t/${encodeURIComponent(shortCode)}?raw=true`;
-  const res = await fetch(url, { headers });
+
+  const fetchWithToken = (token: string | null) => {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(url, { headers });
+  };
+
+  const initialToken = getAccessToken();
+  let res = await fetchWithToken(initialToken);
+
+  if (res.status === 401 && initialToken) {
+    const refreshed = await refreshBovedaSession();
+    if (refreshed) {
+      res = await fetchWithToken(refreshed);
+    }
+  }
 
   if (res.status === 401 || res.status === 403) {
     throw new ApiAuthError(res.status, `Se requiere sesión autorizada para consultar esta tabla del Censo ${year}.`);

@@ -15,7 +15,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import { APP_CONFIG, type CensusTableKey } from '../../config/env';
-import { clearSession, getAuthUser } from '../../services/auth/sessionStore';
+import { getAuthUser, logoutFromDashboard } from '../../services/auth/sessionStore';
 import { useCensusTable } from '../../hooks/useCensusQueries';
 import {
   filterRowsByGeo,
@@ -338,7 +338,7 @@ export function AppShell({ onLogout }: { onLogout?: () => void }) {
                       className="more-item"
                       role="menuitem"
                       onClick={() => {
-                        clearSession();
+                        logoutFromDashboard();
                         setMoreOpen(false);
                         onLogout();
                       }}

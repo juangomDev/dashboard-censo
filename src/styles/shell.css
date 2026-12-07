@@ -818,8 +818,26 @@
   height: 40px; border: none; border-radius: 6px;
   background: #162A52; color: #FFFFFF; font-family: inherit;
   font-size: 13.5px; font-weight: 700; cursor: pointer;
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+.login-submit:active:not(:disabled) { transform: scale(0.98); }
 .login-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+.login-secondary {
+  height: 38px; border-radius: 6px;
+  border: 1px solid rgba(20, 24, 33, 0.2); background: transparent;
+  color: #162A52; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.login-secondary:hover { background: rgba(22, 42, 82, 0.05); }
+.login-actions { display: flex; flex-direction: column; gap: 8px; }
+.login-account-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-bottom: 12px; padding: 6px 10px; border-radius: 6px;
+  background: rgba(22, 42, 82, 0.07); color: #162A52; font-size: 12.5px;
+}
+.login-card-checking {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 28px 24px; text-align: center;
+}
 
 
 

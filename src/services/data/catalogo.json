@@ -34,30 +34,30 @@
       "situacion_conyugal__7": "Situación conyugal código 7"
     },
     "mat_paredes": {
-      "mat_paredes__1": "Material paredes código 1",
-      "mat_paredes__2": "Material paredes código 2",
-      "mat_paredes__3": "Material paredes código 3",
-      "mat_paredes__4": "Material paredes código 4",
-      "mat_paredes__5": "Material paredes código 5",
-      "mat_paredes__6": "Material paredes código 6",
-      "mat_paredes__7": "Material paredes código 7",
-      "mat_paredes__8": "Material paredes código 8",
-      "mat_paredes__9": "Material paredes código 9",
-      "mat_paredes__10": "Material paredes código 10",
-      "mat_paredes__11": "Material paredes código 11",
-      "mat_paredes__12": "Material paredes código 12",
-      "mat_paredes__13": "Material paredes código 13"
+      "mat_paredes__1": "Bloque/ladrillo frisado",
+      "mat_paredes__2": "Bloque/ladrillo sin frisar",
+      "mat_paredes__3": "Obra limpia",
+      "mat_paredes__4": "Concreto",
+      "mat_paredes__5": "Madera aserrada",
+      "mat_paredes__6": "Láminas PVC",
+      "mat_paredes__7": "Tapia/bahareque frisado",
+      "mat_paredes__8": "Tapia/bahareque sin frisar",
+      "mat_paredes__9": "Troncos",
+      "mat_paredes__10": "Piedra",
+      "mat_paredes__11": "Palma o similares",
+      "mat_paredes__12": "Otros (zinc, cartón, tablas)",
+      "mat_paredes__13": "Sin paredes exteriores"
     },
     "mat_techo": {
-      "mat_techo__1": "Material techo código 1",
-      "mat_techo__2": "Material techo código 2",
-      "mat_techo__3": "Material techo código 3",
-      "mat_techo__4": "Material techo código 4",
-      "mat_techo__5": "Material techo código 5",
-      "mat_techo__6": "Material techo código 6",
-      "mat_techo__7": "Material techo código 7",
-      "mat_techo__8": "Material techo código 8",
-      "mat_techo__9": "Material techo código 9"
+      "mat_techo__1": "Platabanda",
+      "mat_techo__2": "Teja",
+      "mat_techo__3": "Láminas asfálticas",
+      "mat_techo__4": "Láminas metálicas (zinc)",
+      "mat_techo__5": "Asbesto y similares",
+      "mat_techo__6": "Láminas PVC",
+      "mat_techo__7": "Palma o similares",
+      "mat_techo__8": "Otros (latón, tablas)",
+      "mat_techo__9": "Sin techo"
     },
     "mat_piso": {
       "mat_piso__1": "Material piso código 1",
@@ -89,20 +89,20 @@
       "agua_frecuencia__6": "Frecuencia de agua código 6"
     },
     "servicio_electrico": {
-      "servicio_electrico__1": "Servicio eléctrico código 1",
-      "servicio_electrico__2": "Servicio eléctrico código 2",
-      "servicio_electrico__3": "Servicio eléctrico código 3",
-      "servicio_electrico__4": "Servicio eléctrico código 4",
-      "servicio_electrico__5": "Servicio eléctrico código 5",
-      "servicio_electrico__6": "Servicio eléctrico código 6"
+      "servicio_electrico__1": "Red pública con medidor",
+      "servicio_electrico__2": "Red pública sin medidor",
+      "servicio_electrico__3": "Planta propia",
+      "servicio_electrico__4": "Paneles solares",
+      "servicio_electrico__5": "Otra generación propia",
+      "servicio_electrico__6": "Sin servicio eléctrico"
     },
     "basura_eliminacion": {
-      "basura_eliminacion__1": "Eliminación de basura código 1",
-      "basura_eliminacion__2": "Eliminación de basura código 2",
-      "basura_eliminacion__3": "Eliminación de basura código 3",
-      "basura_eliminacion__4": "Eliminación de basura código 4",
-      "basura_eliminacion__5": "Eliminación de basura código 5",
-      "basura_eliminacion__6": "Eliminación de basura código 6"
+      "basura_eliminacion__1": "Aseo urbano",
+      "basura_eliminacion__2": "Container / depósito colectivo",
+      "basura_eliminacion__3": "Se entierra",
+      "basura_eliminacion__4": "Se quema",
+      "basura_eliminacion__5": "Río, caño o quebrada",
+      "basura_eliminacion__6": "Cualquier lugar"
     },
     "basura_frecuencia": {
       "basura_frecuencia__1": "Frecuencia de basura código 1",
@@ -113,11 +113,11 @@
       "basura_frecuencia__6": "Frecuencia de basura código 6"
     },
     "excretas": {
-      "excretas__1": "Eliminación de excretas código 1",
-      "excretas__2": "Eliminación de excretas código 2",
-      "excretas__3": "Eliminación de excretas código 3",
-      "excretas__4": "Eliminación de excretas código 4",
-      "excretas__5": "Eliminación de excretas código 5"
+      "excretas__1": "Poceta a cloaca",
+      "excretas__2": "Poceta a pozo séptico",
+      "excretas__3": "Poceta sin conexión",
+      "excretas__4": "Excusado o letrina",
+      "excretas__5": "Sin poceta o excusado"
     },
     "tenencia": {
       "tenencia__1": "Tenencia del hogar código 1",

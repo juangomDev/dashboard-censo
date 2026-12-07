@@ -3,6 +3,7 @@ import { ArrowLeft, Home, Info } from 'lucide-react';
 import { APP_CONFIG } from '../../config/env';
 import { fmtInt, fmtPct } from '../../services/data/aggregator';
 import type { GeoFeatureSvg } from '../../services/data/types';
+import { useCensusYear } from '../../hooks/useGeoParams';
 
 export interface DonutSegment {
   label: string;
@@ -311,6 +312,7 @@ export function ChoroplethMap({
   onBack?: () => void;
   onReset?: () => void;
 }) {
+  const { censusMeta } = useCensusYear();
   const uid = useId().replace(/:/g, '');
   const fadeHGradId = `mapFadeH-${uid}`;
   const fadeVGradId = `mapFadeV-${uid}`;
@@ -493,7 +495,7 @@ export function ChoroplethMap({
           alt=""
           className="map-watermark-img"
         />
-        <span className="map-source-caption">Fuente: INE · Censo Básico 2024</span>
+        <span className="map-source-caption">{censusMeta.sourceLabel}</span>
       </div>
 
       {tip && (

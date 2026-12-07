@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Download, FileCode2, Info, Printer, Sigma, type LucideIcon } from 'lucide-react';
 import { exportSvgFromContainer } from '../../services/export/exporters';
+import { useCensusYear } from '../../hooks/useGeoParams';
 
 export type PopoverVisual =
   | {
@@ -299,11 +300,12 @@ export function ChartPanel({
   );
 }
 
-export function PageLoading({ label = 'Cargando datos oficiales del Censo 2024...' }: { label?: string }) {
+export function PageLoading({ label }: { label?: string }) {
+  const { censusMeta } = useCensusYear();
   return (
     <div className="state-banner">
       <span className="spinner" aria-hidden="true" />
-      <span>{label}</span>
+      <span>{label || `Cargando datos oficiales del ${censusMeta.shortLabel}...`}</span>
     </div>
   );
 }

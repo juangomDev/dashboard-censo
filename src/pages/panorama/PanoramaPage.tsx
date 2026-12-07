@@ -24,7 +24,7 @@ import { buildTerritoryProfile } from './logic/buildTerritoryProfile';
 import { METRICS_MAP, type MetricKey } from './logic/metricsConfig';
 
 export default function PanoramaPage() {
-  const { geo, setGeo, resetGeo, queryString } = useGeoParams();
+  const { geo, setGeo, resetGeo, queryString, censusMeta } = useGeoParams();
   const [metric, setMetric] = useState<MetricKey>('pob');
   const [rightView, setRightView] = useState<'lista' | 'ficha'>(() => (geo.par ? 'ficha' : 'lista'));
   const [pdfPayload, setPdfPayload] = useState<PdfPreviewPayload | null>(null);
@@ -333,7 +333,7 @@ export default function PanoramaPage() {
           showFicha && territoryProfile
             ? territoryProfile.hasRef
               ? `Perfil territorial comparado con el promedio de ${territoryProfile.refName}`
-              : 'Perfil general de Venezuela · Censo Básico 2024'
+              : `Perfil general de Venezuela · ${censusMeta.fullLabel}`
             : undefined
         }
         allowPrint

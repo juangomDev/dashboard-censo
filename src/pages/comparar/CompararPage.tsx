@@ -6,6 +6,7 @@ import { ChartPanel, PageError, PageLoading } from '../../components/charts/Char
 import { EduPopover } from '../../components/charts/EduPopover';
 import { RadarChart } from '../../components/charts/SvgCharts';
 import { APP_CONFIG } from '../../config/env';
+import { CensusYearToggle } from '../../components/layout/CensusYearToggle';
 import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
 import {
   computeDemografia,
@@ -287,6 +288,21 @@ export default function CompararPage() {
 
   return (
     <div className="stack">
+      <div className="territory-title-row" style={{ padding: '2px 2px 0' }}>
+        <h1 className="territory-title">Comparar Territorios</h1>
+        <CensusYearToggle
+          prefetchTables={[
+            'territorio',
+            'demografia',
+            'educacion',
+            'viviendaFisica',
+            'viviendaServicios',
+            'hogaresEstructura',
+            'hogaresEquipamiento',
+          ]}
+        />
+      </div>
+
       <div className="cmp-pickers">
         {renderPicker('A', cmpA, setCmpA, A.label)}
         <button

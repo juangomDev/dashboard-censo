@@ -1,4 +1,12 @@
-import { APP_CONFIG, type CensusTableKey } from '../../config/env';
+import {
+  APP_CONFIG,
+  DEFAULT_CENSUS_YEAR,
+  FALLBACK_CENSUS_EDITIONS,
+  extractShortCode,
+  type CensusEdition,
+  type CensusTableKey,
+  type CensusYear,
+} from '../../config/env';
 import { getAccessToken } from '../auth/sessionStore';
 import type { GeoRowBase } from '../data/types';
 
@@ -24,8 +32,85 @@ function normalizeGeoRow(raw: Record<string, unknown>): GeoRowBase {
   return row as GeoRowBase;
 }
 
-export async function fetchCensusTable(key: CensusTableKey): Promise<GeoRowBase[]> {
-  const shortCode = APP_CONFIG.tables[key];
+function parseBoolFlag(raw: unknown, defaultVal: boolean): boolean {
+  if (raw === undefined || raw === null || raw === '') return defaultVal;
+  if (typeof raw === 'boolean') return raw;
+  const s = String(raw).trim().toLowerCase();
+  if (['false', '0', 'no', 'n', 'inactivo'].includes(s)) return false;
+  if (['true', '1', 'si', 'sí', 's', 'yes', 'activo'].includes(s)) return true;
+  return defaultVal;
+}
+
+export async function fetchCensusCatalog(): Promise<CensusEdition[]> {
+  const catalogCode = APP_CONFIG.censusCatalogTable;
+  if (!catalogCode) return [...FALLBACK_CENSUS_EDITIONS];
+
+  const token = getAccessToken();
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const url = `${APP_CONFIG.apiBaseUrl}/t/${encodeURIComponent(catalogCode)}?raw=true`;
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    return [...FALLBACK_CENSUS_EDITIONS];
+  }
+
+  const json = (await res.json()) as unknown;
+  const arr = Array.isArray(json)
+    ? json
+    : json && typeof json === 'object' && Array.isArray((json as { data?: unknown[] }).data)
+      ? ((json as { data: unknown[] }).data)
+      : [];
+
+  const editions: CensusEdition[] = [];
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    const r = item as Record<string, unknown>;
+    const active = parseBoolFlag(r.activo ?? r.active, true);
+    if (!active) continue;
+
+    const year = String(r.year ?? r.anio ?? r.censo ?? '').trim();
+    if (!year) continue;
+
+    const tables: Record<CensusTableKey, string> = {
+      territorio: extractShortCode(r.territorio),
+      demografia: extractShortCode(r.demografia),
+      educacion: extractShortCode(r.educacion),
+      viviendaFisica: extractShortCode(r.vivienda_fisica ?? r.viviendaFisica),
+      viviendaServicios: extractShortCode(r.vivienda_servicios ?? r.viviendaServicios),
+      hogaresEstructura: extractShortCode(r.hogares_estructura ?? r.hogaresEstructura),
+      hogaresEquipamiento: extractShortCode(r.hogares_equipamiento ?? r.hogaresEquipamiento),
+    };
+    if (!tables.territorio) continue;
+
+    const shortLabel = String(r.label ?? r.short_label ?? `Censo ${year}`).trim() || `Censo ${year}`;
+    const fullLabel = String(r.full_label ?? r.fullLabel ?? shortLabel).trim() || shortLabel;
+    const sourceLabel =
+      String(r.source_label ?? r.sourceLabel ?? `Fuente: INE · ${fullLabel}`).trim() || `Fuente: INE · ${fullLabel}`;
+
+    editions.push({
+      year,
+      shortLabel,
+      fullLabel,
+      sourceLabel,
+      isDefault: parseBoolFlag(r.is_default ?? r.default, false),
+      tables,
+    });
+  }
+
+  if (editions.length === 0) return [...FALLBACK_CENSUS_EDITIONS];
+  if (!editions.some((e) => e.isDefault)) {
+    editions[0] = { ...editions[0], isDefault: true };
+  }
+  return editions;
+}
+
+export async function fetchCensusTable(
+  key: CensusTableKey,
+  year: CensusYear = DEFAULT_CENSUS_YEAR,
+  shortCodeOverride?: string
+): Promise<GeoRowBase[]> {
+  const shortCode = shortCodeOverride || APP_CONFIG.tablesByYear[year]?.[key] || APP_CONFIG.tables[key];
   const token = getAccessToken();
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -34,10 +119,10 @@ export async function fetchCensusTable(key: CensusTableKey): Promise<GeoRowBase[
   const res = await fetch(url, { headers });
 
   if (res.status === 401 || res.status === 403) {
-    throw new ApiAuthError(res.status, 'Se requiere sesión autorizada para consultar esta tabla del Censo 2024.');
+    throw new ApiAuthError(res.status, `Se requiere sesión autorizada para consultar esta tabla del Censo ${year}.`);
   }
   if (!res.ok) {
-    throw new Error(`Error ${res.status} al cargar la tabla "${key}" (${shortCode}).`);
+    throw new Error(`Error ${res.status} al cargar la tabla "${key}" del Censo ${year} (${shortCode}).`);
   }
 
   const json = (await res.json()) as unknown;

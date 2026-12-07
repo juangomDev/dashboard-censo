@@ -3,6 +3,7 @@ import { Download, ExternalLink, FileText, X } from 'lucide-react';
 import type { CompararPdfData } from '../comparar/compararPdfTypes';
 import type { FichaPdfData } from '../ficha/fichaPdfTypes';
 import type { RankingPdfData } from '../ranking/rankingPdfTypes';
+import { useCensusYear } from '../../hooks/useGeoParams';
 
 export type PdfPreviewPayload =
   | { kind: 'ficha'; data: FichaPdfData }
@@ -139,6 +140,7 @@ export function PdfPreviewModal({ payload, onClose }: PdfPreviewModalProps) {
     return () => document.removeEventListener('keydown', onKey);
   }, [payload, onClose]);
 
+  const { censusYear, censusMeta } = useCensusYear();
   if (!payload) return null;
 
   const titleText =
@@ -149,14 +151,14 @@ export function PdfPreviewModal({ payload, onClose }: PdfPreviewModalProps) {
         : `Ranking · ${payload.data.title} (${payload.data.metricShort})`;
   const subtitleText =
     payload.kind === 'comparar'
-      ? `${payload.data.nameA} vs ${payload.data.nameB} · Censo Básico 2024`
-      : `${payload.data.breadcrumb} · Censo Básico 2024`;
+      ? `${payload.data.nameA} vs ${payload.data.nameB} · ${censusMeta.fullLabel}`
+      : `${payload.data.breadcrumb} · ${censusMeta.fullLabel}`;
   const filename =
     payload.kind === 'ficha'
-      ? `Ficha_INE_${payload.data.fileSlug}_2024.pdf`
+      ? `Ficha_INE_${payload.data.fileSlug}_${censusYear}.pdf`
       : payload.kind === 'comparar'
-        ? `Comparativa_INE_${payload.data.nameA.replace(/\s+/g, '_')}_vs_${payload.data.nameB.replace(/\s+/g, '_')}_2024.pdf`
-        : `Ranking_INE_${payload.data.fileSlug}_2024.pdf`;
+        ? `Comparativa_INE_${payload.data.nameA.replace(/\s+/g, '_')}_vs_${payload.data.nameB.replace(/\s+/g, '_')}_${censusYear}.pdf`
+        : `Ranking_INE_${payload.data.fileSlug}_${censusYear}.pdf`;
 
   const handleDownload = () => {
     if (!blobUrl) return;

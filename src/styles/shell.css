@@ -249,10 +249,11 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  flex: 1 1 520px;
-  max-width: 680px;
+  flex: 1 1 560px;
+  max-width: 820px;
 }
-.geo-filter-selects select {
+.geo-filter-selects select,
+.geo-census-select {
   flex: 1 1 0;
   min-width: 130px;
   height: 32px;
@@ -274,7 +275,9 @@
   transition: border-color 140ms ease, color 140ms ease;
 }
 .geo-filter-selects select:hover:not(:disabled),
-.geo-filter-selects select:focus {
+.geo-filter-selects select:focus,
+.geo-census-select:hover:not(:disabled),
+.geo-census-select:focus {
   outline: none;
   border-bottom-color: var(--accent-ink);
 }
@@ -284,7 +287,8 @@
   cursor: not-allowed;
   opacity: 0.65;
 }
-.geo-filter-selects select option {
+.geo-filter-selects select option,
+.geo-census-select option {
   background: var(--paper-sheet);
   color: var(--ink-primary);
 }
@@ -591,13 +595,140 @@
   cursor: pointer;
 }
 .breadcrumbs button:hover { text-decoration: underline; }
-.territory-title-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.territory-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .territory-title {
   margin: 0;
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.15;
+}
+
+.census-year-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--paper-well);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  vertical-align: middle;
+}
+.census-year-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px 0 6px;
+  color: var(--ink-tertiary);
+}
+.census-year-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 110ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.census-year-btn:hover:not(.active) {
+  color: var(--ink-primary);
+  background: var(--paper-hover);
+}
+.census-year-btn:active {
+  transform: scale(0.97);
+}
+.census-year-btn:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 1px;
+}
+.census-year-btn.active {
+  background: var(--paper-sheet);
+  color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgba(20, 24, 33, 0.08), 0 0 0 1px var(--hairline);
+}
+.census-year-btn.active.historical {
+  color: var(--status-warn);
+}
+.census-year-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--status-warn);
+  flex-shrink: 0;
+}
+.census-year-select-wrap {
+  padding-right: 6px;
+  gap: 5px;
+}
+.census-year-select {
+  border: none;
+  background: var(--paper-sheet);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(20, 24, 33, 0.08), 0 0 0 1px var(--hairline);
+}
+.census-year-select-wrap.is-historical .census-year-select {
+  color: var(--status-warn);
+}
+.census-year-select:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 1px;
+}
+.geo-census-select {
+  min-width: 132px !important;
+  flex: 0 0 auto !important;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+.geo-census-select.is-historical {
+  color: var(--status-warn);
+}
+.more-item-toggle {
+  justify-content: space-between;
+}
+.more-item-toggle > span:first-of-type {
+  flex: 1;
+  text-align: left;
+}
+.more-switch {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--paper-well);
+  color: var(--ink-tertiary);
+}
+.more-switch.on {
+  background: var(--accent-ink-soft);
+  color: var(--accent-ink);
+}
+.census-historical-note {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--status-warn);
+  background: rgba(181, 108, 24, 0.1);
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
 }
 .level-badge {
   font-family: var(--font-mono);

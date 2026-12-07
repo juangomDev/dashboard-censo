@@ -136,7 +136,7 @@ const DIM_LABELS: Array<[DimKey, string]> = [
 ];
 
 export default function DatosPage() {
-  const { geo, setGeo } = useGeoParams();
+  const { geo, setGeo, censusYear, censusMeta } = useGeoParams();
   const [dim, setDim] = useState<DimKey>('resumen');
   const [search, setSearch] = useState('');
   const [sortCol, setSortCol] = useState<ColKey>('total_personas');
@@ -338,7 +338,7 @@ export default function DatosPage() {
       info={{
         title: 'Escritorio de Datos Abiertos',
         badge: `${activeCols.length} columnas`,
-        summary: 'Integra las 7 tablas oficiales del Censo Básico 2024 en un explorador tabular exportable.',
+        summary: `Integra las 7 tablas oficiales del ${censusMeta.fullLabel} en un explorador tabular exportable.`,
         steps: [
           { icon: Database, title: 'Elegir dimensión', text: 'Cambia entre Resumen, Demografía, Educación, Vivienda, Servicios, Hogares o Todas (38).' },
           { icon: Search, title: 'Filtrar y ordenar', text: 'Busca por nombre o código y ordena ascendente o descendente por cualquier columna.' },
@@ -346,7 +346,7 @@ export default function DatosPage() {
         ],
       }}
       extraTools={
-        <EduPopover title="Guía de Datos Abiertos · Censo Básico 2024">
+        <EduPopover title={`Guía de Datos Abiertos · ${censusMeta.fullLabel}`}>
           <div className="edu-pop-section">
             <div className="edu-pop-sec-head">
               <Database size={14} strokeWidth={2.2} />
@@ -354,7 +354,7 @@ export default function DatosPage() {
             </div>
             <p>
               Esta tabla consolida automáticamente <mark>38 indicadores calculados</mark> a partir de las 7 tablas
-              oficiales del Censo Básico 2024 (Territorio, Demografía, Educación, Vivienda Física, Servicios Básicos,
+              oficiales del {censusMeta.fullLabel} (Territorio, Demografía, Educación, Vivienda Física, Servicios Básicos,
               Estructura del Hogar y Equipamiento TIC).
             </p>
           </div>
@@ -396,14 +396,14 @@ export default function DatosPage() {
           <button
             type="button"
             className="btn-top"
-            onClick={() => exportRowsToCsv(exportPayload, exportCols, `censo_2024_${slug}.csv`)}
+            onClick={() => exportRowsToCsv(exportPayload, exportCols, `censo_${censusYear}_${slug}.csv`)}
           >
             Descargar CSV ({filtered.length} × {activeCols.length})
           </button>
           <button
             type="button"
             className="btn-top"
-            onClick={() => void exportRowsToExcel(exportPayload, exportCols, `censo_2024_${slug}.xlsx`)}
+            onClick={() => void exportRowsToExcel(exportPayload, exportCols, `censo_${censusYear}_${slug}.xlsx`)}
           >
             Descargar Excel (.xlsx)
           </button>

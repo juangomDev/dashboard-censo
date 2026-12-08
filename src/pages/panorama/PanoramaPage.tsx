@@ -4,6 +4,7 @@ import {
   ArrowDownWideNarrow,
   ArrowUpRight,
   FileText,
+  History,
   List,
   Map as MapIcon,
   MapPin,
@@ -11,11 +12,21 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
+import {
+  BumpChart,
+  divergingColorFor,
+  SlopegraphChart,
+  type BumpSeries,
+  type SlopeItem,
+} from '../../components/charts/IntercensalCharts';
 import { ChoroplethMap } from '../../components/charts/SvgCharts';
-import { useCensusTable, useGeoAdmin1, useGeoAdmin2, useGeoAdmin3 } from '../../hooks/useCensusQueries';
-import { useGeoParams } from '../../hooks/useGeoParams';
+import type { CensusTableKey, CensusYear } from '../../config/env';
+import { useCensusCatalog, useCensusTable, useGeoAdmin1, useGeoAdmin2, useGeoAdmin3, useMultiCensusTable } from '../../hooks/useCensusQueries';
+import { useGeoParams, useShowHistoricalCensuses } from '../../hooks/useGeoParams';
 import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
 import { getTerritoryMeta, groupRowsByKey, num, sumColumns } from '../../services/data/aggregator';
+import { sortEditionsChrono } from '../../services/data/intercensal';
+import type { GeoRowBase } from '../../services/data/types';
 import { MetricSelector } from './components/MetricSelector';
 import { RankingList } from './components/RankingList';
 import { TerritoryFicha } from './components/TerritoryFicha';
@@ -25,13 +36,38 @@ import { METRICS_MAP, type MetricKey } from './logic/metricsConfig';
 
 export default function PanoramaPage() {
   const { geo, setGeo, resetGeo, queryString, censusMeta } = useGeoParams();
+  const [showHistorical] = useShowHistoricalCensuses();
+  const editions = useCensusCatalog();
+  const chronoYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
   const [metric, setMetric] = useState<MetricKey>('pob');
   const [rightView, setRightView] = useState<'lista' | 'ficha'>(() => (geo.par ? 'ficha' : 'lista'));
+  const [panMode, setPanMode] = useState<'actual' | 'cambio'>('actual');
+  const [changeYearA, setChangeYearA] = useState<CensusYear>(() => chronoYears[Math.max(0, chronoYears.length - 2)] || '2011');
+  const [changeYearB, setChangeYearB] = useState<CensusYear>(() => chronoYears[chronoYears.length - 1] || '2024');
+  const [changeRightViz, setChangeRightViz] = useState<'slope' | 'bump' | 'lista'>('slope');
   const [pdfPayload, setPdfPayload] = useState<PdfPreviewPayload | null>(null);
 
   useEffect(() => {
     setRightView(geo.par ? 'ficha' : 'lista');
   }, [geo.par]);
+
+  const activeTableKey: CensusTableKey =
+    metric === 'pob'
+      ? 'territorio'
+      : metric === 'sexo' || metric === 'edad_med' || metric === 'envejec'
+        ? 'demografia'
+        : metric === 'alfa15' || metric === 'univ'
+          ? 'educacion'
+          : metric.startsWith('viv_')
+            ? 'viviendaFisica'
+            : metric === 'internet'
+              ? 'hogaresEquipamiento'
+              : 'viviendaServicios';
+
+  const canCompareCensuses = showHistorical && chronoYears.length >= 2;
+  const isChangeMode = canCompareCensuses && panMode === 'cambio';
+  const qMultiTer = useMultiCensusTable('territorio', chronoYears, isChangeMode);
+  const qMultiMetric = useMultiCensusTable(activeTableKey, chronoYears, isChangeMode);
 
   const qTer = useCensusTable('territorio');
   const terReady = Boolean(qTer.data);
@@ -77,6 +113,20 @@ export default function PanoramaPage() {
   const terByCode = useMemo(() => groupRowsByKey(terRows, levelKeyField), [terRows, levelKeyField]);
   const metricByCode = useMemo(() => groupRowsByKey(metricRows, levelKeyField), [metricRows, levelKeyField]);
   const demByCode = useMemo(() => groupRowsByKey(demRows, levelKeyField), [demRows, levelKeyField]);
+
+  const multiTerByYearCode = useMemo(() => {
+    const out: Record<CensusYear, Map<string, GeoRowBase[]>> = {};
+    if (!isChangeMode) return out;
+    for (const y of chronoYears) out[y] = groupRowsByKey(qMultiTer.dataByYear[y] || [], levelKeyField);
+    return out;
+  }, [isChangeMode, chronoYears, qMultiTer.dataByYear, levelKeyField]);
+
+  const multiMetricByYearCode = useMemo(() => {
+    const out: Record<CensusYear, Map<string, GeoRowBase[]>> = {};
+    if (!isChangeMode) return out;
+    for (const y of chronoYears) out[y] = groupRowsByKey(qMultiMetric.dataByYear[y] || [], levelKeyField);
+    return out;
+  }, [isChangeMode, chronoYears, qMultiMetric.dataByYear, levelKeyField]);
 
   const showFicha = rightView === 'ficha';
   const meta = useMemo(() => getTerritoryMeta(terRows, geo), [terRows, geo]);
@@ -140,7 +190,51 @@ export default function PanoramaPage() {
     });
   }
 
-  const mapTitle = `${mapBaseTitle} / ${metricCfg.short}`;
+  const rawChangeA = chronoYears.includes(changeYearA) ? changeYearA : chronoYears[Math.max(0, chronoYears.length - 2)] || '2011';
+  const rawChangeB = chronoYears.includes(changeYearB) ? changeYearB : chronoYears[chronoYears.length - 1] || '2024';
+  const [effChangeYearA, effChangeYearB] =
+    Number(rawChangeA) <= Number(rawChangeB) ? [rawChangeA, rawChangeB] : [rawChangeB, rawChangeA];
+
+  const mapTitle = isChangeMode
+    ? `${mapBaseTitle} / Cambio ${metricCfg.short} (${effChangeYearA} → ${effChangeYearB})`
+    : `${mapBaseTitle} / ${metricCfg.short}`;
+
+  // Intercensal change calculations (only active in Cambio mode)
+  const isPctMetric = !['pob', 'sexo', 'edad_med', 'envejec'].includes(metric);
+  const formatDeltaVal = (d: number) => {
+    const sign = d >= 0 ? '+' : '';
+    if (metric === 'pob') return `${sign}${d.toFixed(1)}%`;
+    if (isPctMetric) return `${sign}${d.toFixed(1)} pp`;
+    return `${sign}${d.toFixed(1)}`;
+  };
+
+  const calcSafeMetricForYear = (y: CensusYear, cod: string): number | null => {
+    const tSub = multiTerByYearCode[y]?.get(cod) || [];
+    if (num(sumColumns(tSub), 'total_personas') <= 0) return null;
+    const mSub = multiMetricByYearCode[y]?.get(cod) || [];
+    if (mSub.length === 0) return null;
+    if (metric === 'gas') {
+      const s = sumColumns(mSub);
+      if (num(s, 'gas_directo_si') + num(s, 'gas_directo_no') <= 0) return null;
+    }
+    return metricCfg.calc(mSub);
+  };
+
+  const changeFeatures = isChangeMode
+    ? features.map((f) => {
+        const vA = calcSafeMetricForYear(effChangeYearA, f.cod);
+        const vB = calcSafeMetricForYear(effChangeYearB, f.cod);
+        if (vA === null || vB === null || (metric === 'pob' && vA <= 0)) {
+          return { ...f, val: 0, hasData: false };
+        }
+        const delta = metric === 'pob' ? ((vB - vA) / vA) * 100 : isPctMetric ? (vB - vA) * 100 : vB - vA;
+        return { ...f, val: delta, hasData: true };
+      })
+    : features;
+
+  const maxAbsChange = isChangeMode
+    ? Math.max(1, ...changeFeatures.filter((f) => f.hasData).map((f) => Math.abs(f.val)))
+    : 1;
 
   let rankTitle = 'Entidades Federales';
   let rankItems: RankItem[] = [];
@@ -206,6 +300,62 @@ export default function PanoramaPage() {
 
   rankItems.sort((a, b) => b.val - a.val);
   const maxRank = Math.max(...rankItems.map((i) => i.val), 0.0001);
+
+  const slopeItems: SlopeItem[] = isChangeMode && changeRightViz === 'slope'
+    ? rankItems
+        .map((item) => {
+          const vA = calcSafeMetricForYear(effChangeYearA, item.id);
+          const vB = calcSafeMetricForYear(effChangeYearB, item.id);
+          if (vA === null || vB === null) return null;
+          return { cod: item.id, name: item.name, vA, vB };
+        })
+        .filter((x): x is SlopeItem => Boolean(x))
+        .slice(0, 8)
+    : [];
+
+  const bumpSeries: BumpSeries[] = isChangeMode && changeRightViz === 'bump'
+    ? (() => {
+        const topIds = rankItems.slice(0, 10);
+        const rankByYear = new Map<CensusYear, Map<string, { rank: number; val: number }>>();
+        for (const y of chronoYears) {
+          const scored = rankItems
+            .map((item) => ({ id: item.id, val: calcSafeMetricForYear(y, item.id) }))
+            .filter((x): x is { id: string; val: number } => x.val !== null)
+            .sort((a, b) => b.val - a.val);
+          const m = new Map<string, { rank: number; val: number }>();
+          scored.forEach((s, idx) => m.set(s.id, { rank: idx + 1, val: s.val }));
+          rankByYear.set(y, m);
+        }
+        return topIds.map((item) => ({
+          cod: item.id,
+          name: item.name,
+          ranks: chronoYears.map((y) => {
+            const entry = rankByYear.get(y)?.get(item.id);
+            return {
+              year: y,
+              rank: entry?.rank ?? null,
+              valLabel: entry ? metricCfg.fmt(entry.val) : 'N/D',
+            };
+          }),
+        }));
+      })()
+    : [];
+
+  const changeRankItems: RankItem[] = isChangeMode
+    ? (() => {
+        const byCod = new Map(changeFeatures.map((f) => [f.cod, f]));
+        return rankItems
+          .map((item) => {
+            const cf = byCod.get(item.id);
+            return {
+              ...item,
+              val: cf && cf.hasData ? cf.val : Number.NEGATIVE_INFINITY,
+            };
+          })
+          .filter((item) => Number.isFinite(item.val))
+          .sort((a, b) => b.val - a.val);
+      })()
+    : rankItems;
   const missingNotice =
     geo.mun && missingGeoCount > 0
       ? `${missingGeoCount} ${missingGeoCount === 1 ? 'parroquia sin polígono' : 'parroquias sin polígono'} · ver lista →`
@@ -251,59 +401,152 @@ export default function PanoramaPage() {
       <ChartPanel
         className="map-panel"
         title={mapTitle}
-        info={{
-          title: 'Guía del mapa',
-          badge: `Indicador: ${metricCfg.short}`,
-          visual:
-            metric === 'sexo'
-              ? {
-                  kind: 'legend',
-                  items: [
-                    { label: 'Más Hombres (≥100 H/100M)', color: 'var(--male-color)' },
-                    { label: 'Más Mujeres (<100 H/100M)', color: 'var(--female-color)' },
-                  ],
-                }
-              : {
+        info={
+          isChangeMode
+            ? {
+                title: 'Mapa de Cambio Intercensal',
+                badge: `${effChangeYearA} → ${effChangeYearB}`,
+                visual: {
                   kind: 'gradient',
-                  colors: ['var(--map-0)', 'var(--map-1)', 'var(--map-2)', 'var(--map-3)', 'var(--map-4)'],
-                  minLabel: 'Menor valor',
-                  maxLabel: 'Mayor valor',
+                  colors: [
+                    'var(--map-div-n2)',
+                    'var(--map-div-n1)',
+                    'var(--map-div-0)',
+                    'var(--map-div-p1)',
+                    'var(--map-div-p2)',
+                  ],
+                  minLabel: 'Contracción',
+                  maxLabel: 'Crecimiento',
                 },
-          summary:
-            metric === 'sexo'
-              ? 'Colorea cada territorio en azul si predominan los hombres o en coral si predominan las mujeres.'
-              : `Los tonos más oscuros indican valores más altos en ${metricCfg.label.toLowerCase()}.`,
-          steps: [
-            {
-              icon: MapIcon,
-              title: metric === 'sexo' ? 'Ver predominio' : 'Explorar intensidad',
-              text:
-                metric === 'sexo'
-                  ? 'Identifica de un vistazo dónde hay mayoría masculina (azul) o femenina (coral).'
-                  : `Identifica las zonas con mayor ${metricCfg.label.toLowerCase()}.`,
-            },
-            { icon: MousePointerClick, title: 'Bajar a municipio', text: 'Haz clic en cualquier estado para ver el detalle municipal.' },
-            { icon: MapPin, title: 'Ver parroquia', text: 'Haz clic en un municipio para inspeccionar sus parroquias.' },
-          ],
-        }}
+                summary: `Muestra la variación de ${metricCfg.label.toLowerCase()} entre ${effChangeYearA} y ${effChangeYearB}. Los tonos grises indican territorios sin registro histórico.`,
+                steps: [
+                  { icon: History, title: 'Escala divergente', text: 'Verde señala crecimiento/avance; terracota señala contracción/retroceso.' },
+                  { icon: MousePointerClick, title: 'Zoom territorial', text: 'Haz clic en cualquier entidad o municipio para ver el cambio en su interior.' },
+                ],
+              }
+            : {
+                title: 'Guía del mapa',
+                badge: `Indicador: ${metricCfg.short}`,
+                visual:
+                  metric === 'sexo'
+                    ? {
+                        kind: 'legend',
+                        items: [
+                          { label: 'Más Hombres (≥100 H/100M)', color: 'var(--male-color)' },
+                          { label: 'Más Mujeres (<100 H/100M)', color: 'var(--female-color)' },
+                        ],
+                      }
+                    : {
+                        kind: 'gradient',
+                        colors: ['var(--map-0)', 'var(--map-1)', 'var(--map-2)', 'var(--map-3)', 'var(--map-4)'],
+                        minLabel: 'Menor valor',
+                        maxLabel: 'Mayor valor',
+                      },
+                summary:
+                  metric === 'sexo'
+                    ? 'Colorea cada territorio en azul si predominan los hombres o en coral si predominan las mujeres.'
+                    : `Los tonos más oscuros indican valores más altos en ${metricCfg.label.toLowerCase()}.`,
+                steps: [
+                  {
+                    icon: MapIcon,
+                    title: metric === 'sexo' ? 'Ver predominio' : 'Explorar intensidad',
+                    text:
+                      metric === 'sexo'
+                        ? 'Identifica de un vistazo dónde hay mayoría masculina (azul) o femenina (coral).'
+                        : `Identifica las zonas con mayor ${metricCfg.label.toLowerCase()}.`,
+                  },
+                  { icon: MousePointerClick, title: 'Bajar a municipio', text: 'Haz clic en cualquier estado para ver el detalle municipal.' },
+                  { icon: MapPin, title: 'Ver parroquia', text: 'Haz clic en un municipio para inspeccionar sus parroquias.' },
+                ],
+              }
+        }
         allowSvgExport
-        headerRight={<MetricSelector metric={metric} onChange={setMetric} />}
+        headerRight={
+          <div className="pan-map-controls">
+            <MetricSelector metric={metric} onChange={setMetric} />
+            {canCompareCensuses && (
+              <div className="segmented" role="tablist" aria-label="Modo del mapa">
+                <button
+                  type="button"
+                  className={!isChangeMode ? 'active' : ''}
+                  onClick={() => setPanMode('actual')}
+                >
+                  Cifra
+                </button>
+                <button
+                  type="button"
+                  className={isChangeMode ? 'active' : ''}
+                  onClick={() => setPanMode('cambio')}
+                >
+                  <History size={12} /> Cambio
+                </button>
+              </div>
+            )}
+          </div>
+        }
       >
+        {isChangeMode && (
+          <div className="pan-change-bar">
+            <span>Período intercensal:</span>
+            <select
+              aria-label="Censo base en Panorama"
+              value={effChangeYearA}
+              onChange={(e) => setChangeYearA(e.target.value)}
+            >
+              {chronoYears.map((y) => (
+                <option key={y} value={y} disabled={Number(y) >= Number(effChangeYearB)}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            <span>→</span>
+            <select
+              aria-label="Censo final en Panorama"
+              value={effChangeYearB}
+              onChange={(e) => setChangeYearB(e.target.value)}
+            >
+              {chronoYears.map((y) => (
+                <option key={y} value={y} disabled={Number(y) <= Number(effChangeYearA)}>
+                  {y}
+                </option>
+              ))}
+            </select>
+            {(qMultiTer.isAnyLoading || qMultiMetric.isAnyLoading) && <span className="sync-pill">Sincronizando censos…</span>}
+          </div>
+        )}
         <ChoroplethMap
           viewBox={viewBox}
-          features={features}
+          features={isChangeMode ? changeFeatures : features}
           esequibo={!isMunZoom && !isParZoom ? qAdm1.data?.esequibo : undefined}
           contextPaths={qAdm1.data?.context}
           lakePath={qAdm1.data?.lake}
           showContext={!isMunZoom && !isParZoom}
           selectedCode={selectedCode}
           onSelect={onMapSelect}
-          formatVal={effectiveCfg.fmt}
-          metricLabel={metricCfg.label}
-          legendLabel={metric === 'sexo' ? undefined : metricCfg.label}
-          customColorFor={metric === 'sexo' ? (v) => (v >= 100 ? 'var(--male-color)' : 'var(--female-color)') : undefined}
+          formatVal={isChangeMode ? formatDeltaVal : effectiveCfg.fmt}
+          metricLabel={isChangeMode ? `Cambio ${metricCfg.short} (${effChangeYearA}→${effChangeYearB})` : metricCfg.label}
+          legendLabel={isChangeMode || metric === 'sexo' ? undefined : metricCfg.label}
+          customColorFor={
+            isChangeMode
+              ? (v) => divergingColorFor(v, maxAbsChange)
+              : metric === 'sexo'
+                ? (v) => (v >= 100 ? 'var(--male-color)' : 'var(--female-color)')
+                : undefined
+          }
           customLegend={
-            metric === 'sexo' ? (
+            isChangeMode ? (
+              <>
+                <span>Contracción</span>
+                <div className="legend-swatches">
+                  <span className="map-div-swatch-n2" />
+                  <span className="map-div-swatch-n1" />
+                  <span className="map-div-swatch-0" />
+                  <span className="map-div-swatch-p1" />
+                  <span className="map-div-swatch-p2" />
+                </div>
+                <span>Crecimiento</span>
+              </>
+            ) : metric === 'sexo' ? (
               <>
                 <span className="legend-dot"><span className="swatch swatch-male" /> Más Hombres</span>
                 <span className="legend-dot"><span className="swatch swatch-female" /> Más Mujeres</span>
@@ -328,23 +571,46 @@ export default function PanoramaPage() {
       </ChartPanel>
 
       <ChartPanel
-        title={showFicha && territoryProfile ? territoryProfile.title : rankTitle}
-        description={
-          showFicha && territoryProfile
-            ? territoryProfile.hasRef
-              ? `Perfil territorial comparado con el promedio de ${territoryProfile.refName}`
-              : `Perfil general de Venezuela · ${censusMeta.fullLabel}`
-            : undefined
+        title={
+          isChangeMode
+            ? `Evolución · ${rankTitle}`
+            : showFicha && territoryProfile
+              ? territoryProfile.title
+              : rankTitle
         }
-        allowPrint
-        onCustomDownload={showFicha && territoryProfile ? handleOpenFichaPdf : handleOpenRankingPdf}
+        description={
+          isChangeMode
+            ? `${metricCfg.short}: ${effChangeYearA} → ${effChangeYearB}`
+            : showFicha && territoryProfile
+              ? territoryProfile.hasRef
+                ? `Perfil territorial comparado con el promedio de ${territoryProfile.refName}`
+                : `Perfil general de Venezuela · ${censusMeta.fullLabel}`
+              : undefined
+        }
+        allowPrint={!isChangeMode}
+        allowSvgExport={isChangeMode && changeRightViz !== 'lista'}
+        onCustomDownload={!isChangeMode ? (showFicha && territoryProfile ? handleOpenFichaPdf : handleOpenRankingPdf) : undefined}
         downloadTitle={
           showFicha
             ? 'Previsualizar y descargar Boletín PDF completo'
             : `Previsualizar y descargar lista completa (${rankItems.length} unidades) en PDF`
         }
         info={
-          showFicha && territoryProfile
+          isChangeMode
+            ? {
+                title: changeRightViz === 'slope' ? 'Slopegraph Intercensal' : changeRightViz === 'bump' ? 'Bump Chart de Ranking' : 'Lista de Variación (Δ)',
+                badge: `${effChangeYearA} → ${effChangeYearB}`,
+                summary:
+                  changeRightViz === 'slope'
+                    ? 'Conecta el valor inicial y final de los 8 territorios principales para visualizar aceleraciones y cruces.'
+                    : changeRightViz === 'bump'
+                      ? 'Muestra cómo cambiaron de posición en el ranking los territorios a través de todos los censos.'
+                      : 'Ordena los territorios del mayor crecimiento al mayor retroceso en el período seleccionado.',
+                steps: [
+                  { icon: MousePointerClick, title: 'Interactuar', text: 'Pasa el cursor para resaltar un territorio o haz clic para hacer zoom en el mapa.' },
+                ],
+              }
+            : showFicha && territoryProfile
             ? {
                 title: territoryProfile.infoTitle,
                 badge: territoryProfile.badge,
@@ -388,31 +654,57 @@ export default function PanoramaPage() {
               }
         }
         extraTools={
-          <>
-            <button
-              type="button"
-              className={`tool-icon-btn${rightView === 'ficha' ? ' active' : ''}`}
-              aria-pressed={rightView === 'ficha'}
-              title="Ver Ficha Territorial"
-              aria-label="Ver Ficha Territorial"
-              onClick={() => setRightView('ficha')}
-            >
-              <FileText size={13} strokeWidth={2.1} />
-            </button>
-            <button
-              type="button"
-              className={`tool-icon-btn${rightView === 'lista' ? ' active' : ''}`}
-              aria-pressed={rightView === 'lista'}
-              title="Ver Lista territorial"
-              aria-label="Ver Lista territorial"
-              onClick={() => setRightView('lista')}
-            >
-              <List size={13} strokeWidth={2.1} />
-            </button>
-          </>
+          !isChangeMode ? (
+            <>
+              <button
+                type="button"
+                className={`tool-icon-btn${rightView === 'ficha' ? ' active' : ''}`}
+                aria-pressed={rightView === 'ficha'}
+                title="Ver Ficha Territorial"
+                aria-label="Ver Ficha Territorial"
+                onClick={() => setRightView('ficha')}
+              >
+                <FileText size={13} strokeWidth={2.1} />
+              </button>
+              <button
+                type="button"
+                className={`tool-icon-btn${rightView === 'lista' ? ' active' : ''}`}
+                aria-pressed={rightView === 'lista'}
+                title="Ver Lista territorial"
+                aria-label="Ver Lista territorial"
+                onClick={() => setRightView('lista')}
+              >
+                <List size={13} strokeWidth={2.1} />
+              </button>
+            </>
+          ) : undefined
         }
         headerRight={
-          !showFicha && showSexBars ? (
+          isChangeMode ? (
+            <div className="segmented" role="tablist" aria-label="Vista de cambio">
+              <button
+                type="button"
+                className={changeRightViz === 'slope' ? 'active' : ''}
+                onClick={() => setChangeRightViz('slope')}
+              >
+                Slopegraph
+              </button>
+              <button
+                type="button"
+                className={changeRightViz === 'bump' ? 'active' : ''}
+                onClick={() => setChangeRightViz('bump')}
+              >
+                Bump Chart
+              </button>
+              <button
+                type="button"
+                className={changeRightViz === 'lista' ? 'active' : ''}
+                onClick={() => setChangeRightViz('lista')}
+              >
+                Lista Δ
+              </button>
+            </div>
+          ) : !showFicha && showSexBars ? (
             <div className="rank-sex-legend" aria-label="Leyenda por sexo">
               <span><span className="swatch swatch-male" /> Hombres</span>
               <span><span className="swatch swatch-female" /> Mujeres</span>
@@ -421,7 +713,40 @@ export default function PanoramaPage() {
         }
         className="ranking-panel"
       >
-        {showFicha && territoryProfile ? (
+        {isChangeMode ? (
+          changeRightViz === 'slope' ? (
+            <SlopegraphChart
+              items={slopeItems}
+              labelA={`Censo ${effChangeYearA}`}
+              labelB={`Censo ${effChangeYearB}`}
+              formatVal={metricCfg.fmt}
+              selectedCode={selectedCode}
+              onSelect={onMapSelect}
+            />
+          ) : changeRightViz === 'bump' ? (
+            <BumpChart
+              years={chronoYears}
+              series={bumpSeries}
+              selectedCode={selectedCode}
+              onSelect={onMapSelect}
+            />
+          ) : (
+            <div className="ranking-scroll-wrap">
+              <div className="ranking-scroll">
+                {changeRankItems.map((it) => (
+                  <button key={it.id} type="button" className="rank-row" onClick={it.onClick}>
+                    <div className="rank-row-head">
+                      <span className="rank-name">{it.name}</span>
+                      <span className={`rank-val mono ${it.val >= 0 ? 'rank-delta-pos' : 'rank-delta-neg'}`}>
+                        {formatDeltaVal(it.val)}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        ) : showFicha && territoryProfile ? (
           <TerritoryFicha key={`${geo.ent}-${geo.mun}-${geo.par}`} profile={territoryProfile} queryString={queryString} />
         ) : (
           <RankingList

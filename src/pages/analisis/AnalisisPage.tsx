@@ -1,20 +1,24 @@
 import './analisis.css';
-import { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Calculator, CircleDot, GraduationCap, MousePointerClick, ScatterChart, TrendingUp } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Calculator, CircleDot, GraduationCap, History, MousePointerClick, ScatterChart, TrendingUp } from 'lucide-react';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
 import { EduPopover } from '../../components/charts/EduPopover';
+import { ConnectedScatterChart, type ConnectedScatterTrail } from '../../components/charts/IntercensalCharts';
+import type { CensusTableKey } from '../../config/env';
 import {
   computeDemografia,
   computeServiciosRates,
   filterRowsByGeo,
   fmtInt,
   getTerritoryMeta,
+  groupRowsByKey,
   num,
   safeDiv,
   sumColumns,
 } from '../../services/data/aggregator';
-import { useCensusTable } from '../../hooks/useCensusQueries';
-import { useGeoParams } from '../../hooks/useGeoParams';
+import { sortEditionsChrono } from '../../services/data/intercensal';
+import { useCensusCatalog, useCensusTable, useMultiCensusTable } from '../../hooks/useCensusQueries';
+import { useGeoParams, useShowHistoricalCensuses } from '../../hooks/useGeoParams';
 import type { GeoFilter, GeoRowBase } from '../../services/data/types';
 
 type AxisKey =
@@ -95,11 +99,130 @@ function describePearson(r: number): { strength: string; text: string } {
   };
 }
 
+function axisKeyToTable(k: AxisKey): CensusTableKey {
+  if (k === 'internet' || k === 'movil' || k === 'nevera') return 'hogaresEquipamiento';
+  if (k === 'univ' || k === 'alfa15') return 'educacion';
+  if (k === 'agua' || k === 'elec' || k === 'gas' || k === 'basura' || k === 'excretas') return 'viviendaServicios';
+  if (k === 'edad' || k === 'envej') return 'demografia';
+  if (k === 'ocup') return 'viviendaFisica';
+  return 'territorio';
+}
+
+function calcSingleAxisValue(k: AxisKey, rows: readonly GeoRowBase[]): number | null {
+  if (rows.length === 0) return null;
+  const s = sumColumns(rows);
+  switch (k) {
+    case 'internet': {
+      const den = num(s, 'total_hogares');
+      return den > 0 ? (num(s, 'tec_internet__1') / den) * 100 : null;
+    }
+    case 'movil': {
+      const den = num(s, 'total_hogares');
+      return den > 0 ? (num(s, 'tec_movil__1') / den) * 100 : null;
+    }
+    case 'nevera': {
+      const den = num(s, 'total_hogares');
+      return den > 0 ? (num(s, 'art_nevera__1') / den) * 100 : null;
+    }
+    case 'univ': {
+      const den = num(s, 'univ_si') + num(s, 'univ_no');
+      return den > 0 ? (num(s, 'univ_si') / den) * 100 : null;
+    }
+    case 'alfa15': {
+      const den = num(s, 'alfa15_si') + num(s, 'alfa15_no');
+      return den > 0 ? (num(s, 'alfa15_si') / den) * 100 : null;
+    }
+    case 'agua':
+      return num(s, 'viv_servicios_base') > 0 ? computeServiciosRates(s).pctAgua * 100 : null;
+    case 'elec':
+      return num(s, 'viv_servicios_base') > 0 ? computeServiciosRates(s).pctElec * 100 : null;
+    case 'gas': {
+      const den = num(s, 'gas_directo_si') + num(s, 'gas_directo_no');
+      return den > 0 && num(s, 'viv_servicios_base') > 0 ? computeServiciosRates(s).pctGas * 100 : null;
+    }
+    case 'basura':
+      return num(s, 'viv_servicios_base') > 0 ? computeServiciosRates(s).pctBasura * 100 : null;
+    case 'excretas':
+      return num(s, 'viv_servicios_base') > 0 ? computeServiciosRates(s).pctExcretas * 100 : null;
+    case 'edad': {
+      const d = computeDemografia(s);
+      return d.total > 0 ? d.edadMediana : null;
+    }
+    case 'envej': {
+      const d = computeDemografia(s);
+      return d.total > 0 ? d.indiceEnvejecimiento : null;
+    }
+    case 'ocup': {
+      const den = num(s, 'total_viviendas');
+      return den > 0 ? (num(s, 'viv_ocupadas') / den) * 100 : null;
+    }
+    case 'persHogar': {
+      const hog = num(s, 'total_hogares');
+      return hog > 0 ? num(s, 'total_personas') / hog : null;
+    }
+  }
+}
+
 export default function AnalisisPage() {
   const { geo, setGeo } = useGeoParams();
+  const [showHistorical] = useShowHistoricalCensuses();
+  const editions = useCensusCatalog();
+  const chronoYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
   const [axisX, setAxisX] = useState<AxisKey>('internet');
   const [axisY, setAxisY] = useState<AxisKey>('univ');
   const [gapFilter, setGapFilter] = useState<GapFilter>('all');
+  const [showTrails, setShowTrails] = useState(false);
+
+  const canCompareCensuses = showHistorical && chronoYears.length >= 2;
+  const tableX = axisKeyToTable(axisX);
+  const tableY = axisKeyToTable(axisY);
+  const trailsActive = canCompareCensuses && showTrails;
+  const qMultiX = useMultiCensusTable(tableX, chronoYears, trailsActive);
+  const qMultiY = useMultiCensusTable(tableY, chronoYears, trailsActive && tableY !== tableX);
+
+  const levelKeyField: 'cod_entidad' | 'cod_municipio' | 'cod_parroquia' = !geo.ent
+    ? 'cod_entidad'
+    : !geo.mun
+      ? 'cod_municipio'
+      : 'cod_parroquia';
+
+  // O(1) pre-indexing per census year for connected scatterplot trails
+  const multiXByYearCode = useMemo(() => {
+    const out: Record<string, Map<string, GeoRowBase[]>> = {};
+    if (!trailsActive) return out;
+    for (const y of chronoYears) {
+      const scoped = filterRowsByGeo(qMultiX.dataByYear[y] || [], {
+        ent: !geo.ent ? '' : geo.ent,
+        mun: !geo.mun ? '' : geo.mun,
+        par: '',
+      });
+      out[y] = groupRowsByKey(scoped, levelKeyField);
+    }
+    return out;
+  }, [trailsActive, chronoYears, qMultiX.dataByYear, geo.ent, geo.mun, levelKeyField]);
+
+  const multiYByYearCode = useMemo(() => {
+    if (!trailsActive || tableY === tableX) return multiXByYearCode;
+    const out: Record<string, Map<string, GeoRowBase[]>> = {};
+    for (const y of chronoYears) {
+      const scoped = filterRowsByGeo(qMultiY.dataByYear[y] || [], {
+        ent: !geo.ent ? '' : geo.ent,
+        mun: !geo.mun ? '' : geo.mun,
+        par: '',
+      });
+      out[y] = groupRowsByKey(scoped, levelKeyField);
+    }
+    return out;
+  }, [trailsActive, tableY, tableX, multiXByYearCode, chronoYears, qMultiY.dataByYear, geo.ent, geo.mun, levelKeyField]);
+
+  const handleTrailSelect = useCallback(
+    (cod: string) => {
+      if (!geo.ent) setGeo({ ent: cod, mun: '', par: '' });
+      else if (!geo.mun) setGeo({ mun: cod, par: '' });
+      else setGeo({ par: cod });
+    },
+    [geo.ent, geo.mun, setGeo]
+  );
 
   const qTer = useCensusTable('territorio');
   const qDem = useCensusTable('demografia');
@@ -271,29 +394,88 @@ export default function AnalisisPage() {
   });
   const maxAbsGap = Math.max(...gaps.map((g) => Math.abs(g.diff)), 10);
 
+  const connectedTrails: ConnectedScatterTrail[] = trailsActive
+    ? units
+        .map((u) => {
+          const pts: Array<{ year: string; x: number; y: number }> = [];
+          for (const y of chronoYears) {
+            const rowsX = multiXByYearCode[y]?.get(u.id) || [];
+            const rowsY = multiYByYearCode[y]?.get(u.id) || [];
+            const xv = calcSingleAxisValue(axisX, rowsX);
+            const yv = calcSingleAxisValue(axisY, rowsY);
+            if (xv !== null && yv !== null) {
+              pts.push({ year: y, x: xv, y: yv });
+            }
+          }
+          return { cod: u.id, name: u.name, points: pts };
+        })
+        .filter((t) => t.points.length > 0)
+    : [];
+
+  const fullSeriesCount = connectedTrails.filter((t) => t.points.length === chronoYears.length).length;
+  const maxMoveX = connectedTrails.reduce<{ name: string; diff: number } | null>((best, tr) => {
+    if (tr.points.length < 2) return best;
+    const diff = tr.points[tr.points.length - 1].x - tr.points[0].x;
+    if (!best || Math.abs(diff) > Math.abs(best.diff)) return { name: tr.name, diff };
+    return best;
+  }, null);
+  const maxMoveY = connectedTrails.reduce<{ name: string; diff: number } | null>((best, tr) => {
+    if (tr.points.length < 2) return best;
+    const diff = tr.points[tr.points.length - 1].y - tr.points[0].y;
+    if (!best || Math.abs(diff) > Math.abs(best.diff)) return { name: tr.name, diff };
+    return best;
+  }, null);
+
   return (
     <div className="grid-asymmetric grid-stretch">
       <ChartPanel
-        title={`Correlación entre Indicadores (${scopeLabel})`}
-        description="14 variables censales · Cuadrantes, línea de tendencia y tamaño proporcional a la población."
-        info={{
-          title: 'Dispersión y Cuadrantes',
-          badge: `${cfgX.short} vs ${cfgY.short}`,
-          visual: {
-            kind: 'legend',
-            items: [
-              { label: 'Territorio (radio = pob.)', color: 'var(--accent-ink)' },
-              { label: 'Línea de tendencia', color: 'var(--female-color)', dashed: true },
-              { label: 'Media nacional', color: 'var(--ink-tertiary)', dashed: true },
-            ],
-          },
-          summary: `Cruza ${cfgX.label.toLowerCase()} (X) frente a ${cfgY.label.toLowerCase()} (Y) en ${units.length} unidades.`,
-          steps: [
-            { icon: ScatterChart, title: '4 Cuadrantes', text: 'Superior derecho = Alto desempeño; inferior izquierdo = Rezago estructural.' },
-            { icon: CircleDot, title: 'Tamaño de burbuja', text: 'El radio es proporcional a la población residente.' },
-            { icon: MousePointerClick, title: 'Entrar al territorio', text: 'Haz clic en cualquier burbuja para filtrar todo el dashboard.' },
-          ],
-        }}
+        title={
+          trailsActive
+            ? `Trayectorias Intercensales (${scopeLabel})`
+            : `Correlación entre Indicadores (${scopeLabel})`
+        }
+        description={
+          trailsActive
+            ? `Recorrido conjunto de ${cfgX.short} (X) y ${cfgY.short} (Y) a través de ${chronoYears.join(' → ')}.`
+            : '14 variables censales · Cuadrantes, línea de tendencia y tamaño proporcional a la población.'
+        }
+        info={
+          trailsActive
+            ? {
+                title: 'Scatterplot Conectado',
+                badge: chronoYears.join(' → '),
+                visual: {
+                  kind: 'legend',
+                  items: [
+                    { label: 'Censo inicial (punto hueco)', color: 'var(--ink-secondary)' },
+                    { label: 'Censo más reciente (punto sólido)', color: 'var(--accent-ink)' },
+                  ],
+                },
+                summary: `Traza el desplazamiento histórico de cada territorio en el plano ${cfgX.short} vs ${cfgY.short}.`,
+                steps: [
+                  { icon: History, title: 'Velocidad y dirección', text: 'Líneas más largas hacia arriba y la derecha indican avances simultáneos en ambas variables.' },
+                  { icon: MousePointerClick, title: 'Resaltar territorio', text: 'Pasa el cursor sobre una trayectoria para aislarla o haz clic para hacer zoom.' },
+                ],
+              }
+            : {
+                title: 'Dispersión y Cuadrantes',
+                badge: `${cfgX.short} vs ${cfgY.short}`,
+                visual: {
+                  kind: 'legend',
+                  items: [
+                    { label: 'Territorio (radio = pob.)', color: 'var(--accent-ink)' },
+                    { label: 'Línea de tendencia', color: 'var(--female-color)', dashed: true },
+                    { label: 'Media nacional', color: 'var(--ink-tertiary)', dashed: true },
+                  ],
+                },
+                summary: `Cruza ${cfgX.label.toLowerCase()} (X) frente a ${cfgY.label.toLowerCase()} (Y) en ${units.length} unidades.`,
+                steps: [
+                  { icon: ScatterChart, title: '4 Cuadrantes', text: 'Superior derecho = Alto desempeño; inferior izquierdo = Rezago estructural.' },
+                  { icon: CircleDot, title: 'Tamaño de burbuja', text: 'El radio es proporcional a la población residente.' },
+                  { icon: MousePointerClick, title: 'Entrar al territorio', text: 'Haz clic en cualquier burbuja para filtrar todo el dashboard.' },
+                ],
+              }
+        }
         allowSvgExport
         headerRight={
           <div className="scatter-controls">
@@ -363,9 +545,35 @@ export default function AnalisisPage() {
               </button>
             );
           })}
+          {canCompareCensuses && (
+            <button
+              type="button"
+              className={`preset-pill preset-pill-trails${showTrails ? ' active' : ''}`}
+              onClick={() => setShowTrails((v) => !v)}
+              title="Ver recorrido histórico de cada territorio entre censos"
+            >
+              <History size={12} />
+              <span>Trayectorias ({chronoYears.join('→')})</span>
+            </button>
+          )}
         </div>
 
-        <svg className="scatter-svg" viewBox={`0 0 ${W} ${H}`}>
+        {trailsActive ? (
+          <div className="stack">
+            {(qMultiX.isAnyLoading || qMultiY.isAnyLoading) && (
+              <span className="sync-pill u-mb-4">Sincronizando censos históricos ({chronoYears.join(' → ')})…</span>
+            )}
+            <ConnectedScatterChart
+              trails={connectedTrails}
+              xLabel={cfgX.label}
+              yLabel={cfgY.label}
+              xUnit={cfgX.unit}
+              yUnit={cfgY.unit}
+              onSelect={handleTrailSelect}
+            />
+          </div>
+        ) : (
+          <svg className="scatter-svg" viewBox={`0 0 ${W} ${H}`}>
           <line x1={pL} y1={H - pB} x2={W - pR} y2={H - pB} stroke="var(--hairline-strong)" strokeWidth="1" />
           <line x1={pL} y1={pT} x2={pL} y2={H - pB} stroke="var(--hairline-strong)" strokeWidth="1" />
 
@@ -422,17 +630,45 @@ export default function AnalisisPage() {
           <text x={pL - 6} y={pT + 9} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{maxY.toFixed(0)}</text>
           <text x={pL - 6} y={H - pB} textAnchor="end" fontFamily="IBM Plex Mono" fontSize="9.5" fill="var(--ink-tertiary)">{minY.toFixed(0)}</text>
         </svg>
+        )}
 
-        <div className="stat-ledger no-bottom cols-4 u-mt-6">
-          <div className="ledger-item">
-            <span className="ledger-lbl">Correlación (r)</span>
-            <span className="ledger-val">{rVal.toFixed(2)}</span>
-            <span className="ledger-sub">{pearsonInfo.strength}</span>
+        {trailsActive ? (
+          <div className="stat-ledger no-bottom cols-4 u-mt-6">
+            <div className="ledger-item">
+              <span className="ledger-lbl">Período</span>
+              <span className="ledger-val ledger-val-sm">{chronoYears.join(' → ')}</span>
+            </div>
+            <div className="ledger-item">
+              <span className="ledger-lbl">Serie completa</span>
+              <span className="ledger-val">{`${fullSeriesCount} / ${units.length}`}</span>
+            </div>
+            <div className="ledger-item">
+              <span className="ledger-lbl">{`Mayor cambio ${cfgX.short}`}</span>
+              <span className="ledger-val ledger-val-sm">
+                {maxMoveX ? `${maxMoveX.diff >= 0 ? '+' : ''}${maxMoveX.diff.toFixed(1)}${cfgX.unit}` : 'N/D'}
+              </span>
+              {maxMoveX && <span className="ledger-sub">{maxMoveX.name}</span>}
+            </div>
+            <div className="ledger-item">
+              <span className="ledger-lbl">{`Mayor cambio ${cfgY.short}`}</span>
+              <span className="ledger-val ledger-val-sm">
+                {maxMoveY ? `${maxMoveY.diff >= 0 ? '+' : ''}${maxMoveY.diff.toFixed(1)}${cfgY.unit}` : 'N/D'}
+              </span>
+              {maxMoveY && <span className="ledger-sub">{maxMoveY.name}</span>}
+            </div>
           </div>
-          <div className="ledger-item"><span className="ledger-lbl">Unidades</span><span className="ledger-val">{units.length}</span></div>
-          <div className="ledger-item"><span className="ledger-lbl">Media X</span><span className="ledger-val">{meanX.toFixed(1)}{cfgX.unit}</span></div>
-          <div className="ledger-item"><span className="ledger-lbl">Media Y</span><span className="ledger-val">{meanY.toFixed(1)}{cfgY.unit}</span></div>
-        </div>
+        ) : (
+          <div className="stat-ledger no-bottom cols-4 u-mt-6">
+            <div className="ledger-item">
+              <span className="ledger-lbl">Correlación (r)</span>
+              <span className="ledger-val">{rVal.toFixed(2)}</span>
+              <span className="ledger-sub">{pearsonInfo.strength}</span>
+            </div>
+            <div className="ledger-item"><span className="ledger-lbl">Unidades</span><span className="ledger-val">{units.length}</span></div>
+            <div className="ledger-item"><span className="ledger-lbl">Media X</span><span className="ledger-val">{meanX.toFixed(1)}{cfgX.unit}</span></div>
+            <div className="ledger-item"><span className="ledger-lbl">Media Y</span><span className="ledger-val">{meanY.toFixed(1)}{cfgY.unit}</span></div>
+          </div>
+        )}
       </ChartPanel>
 
       <ChartPanel

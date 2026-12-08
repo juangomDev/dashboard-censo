@@ -452,3 +452,71 @@
 }
 
 
+
+
+/* ==========================================================================
+   Panorama · Capa de Cambio Intercensal (alineada al canon)
+   ========================================================================== */
+.pan-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pan-change-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.pan-change-bar span {
+  white-space: nowrap;
+}
+
+.pan-change-bar select {
+  height: 26px;
+  padding: 0 18px 0 2px;
+  border: none;
+  border-bottom: 1.5px solid var(--hairline-strong);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%235B6475' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 2px center;
+}
+
+.pan-change-bar select:hover,
+.pan-change-bar select:focus {
+  outline: none;
+  border-bottom-color: var(--accent-ink);
+}
+
+.pan-change-bar select option {
+  background: var(--paper-sheet);
+  color: var(--ink-primary);
+}
+
+.rank-delta-pos {
+  color: var(--status-ok);
+  font-weight: 700;
+}
+
+.rank-delta-neg {
+  color: var(--status-danger);
+  font-weight: 700;
+}

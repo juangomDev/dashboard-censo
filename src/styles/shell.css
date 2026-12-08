@@ -857,6 +857,24 @@
   height: 70px;
   max-height: 70px;
 }
+.banner-center {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 12px;
+  max-height: 66px;
+  object-fit: contain;
+}
+.banner-center img {
+  height: 62px;
+  max-height: 62px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
 .banner-right-img {
   height: 62px;
   width: auto;
@@ -972,6 +990,8 @@
 
 @media (max-width: 768px) {
   .banner-img { height: 46px; max-height: 46px; }
+  .banner-center { max-height: 42px; padding: 0 6px; }
+  .banner-center img { height: 40px; max-height: 40px; }
   .banner-right-img { height: 40px; }
   .stat-inline.stat-accent .stat-inline-val { font-size: 16px; }
 }

@@ -57,6 +57,16 @@ const TABLES_2011: Record<CensusTableKey, string> = {
   hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2011_HOGARES_EQUIPAMIENTO || 'jama6DYNNG'),
 };
 
+const TABLES_2001: Record<CensusTableKey, string> = {
+  territorio: extractShortCode(import.meta.env.VITE_TABLE_2001_TERRITORIO || 'pgoydmdweY'),
+  demografia: extractShortCode(import.meta.env.VITE_TABLE_2001_DEMOGRAFIA || 'RfqNRjg98o'),
+  educacion: extractShortCode(import.meta.env.VITE_TABLE_2001_EDUCACION || 'yCp1b3bDnh'),
+  viviendaFisica: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_FISICA || 'o19yyC1qMJ'),
+  viviendaServicios: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_SERVICIOS || 'hhWTbYJg8U'),
+  hogaresEstructura: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_ESTRUCTURA || 'uHCqweWBUJ'),
+  hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_EQUIPAMIENTO || '3oBTG99QrM'),
+};
+
 export const FALLBACK_CENSUS_EDITIONS: readonly CensusEdition[] = [
   {
     year: '2024',
@@ -74,6 +84,14 @@ export const FALLBACK_CENSUS_EDITIONS: readonly CensusEdition[] = [
     isDefault: false,
     tables: TABLES_2011,
   },
+  {
+    year: '2001',
+    shortLabel: 'Censo 2001',
+    fullLabel: 'XIII Censo Nacional 2001',
+    sourceLabel: 'Fuente: INE · XIII Censo Nacional 2001',
+    isDefault: false,
+    tables: TABLES_2001,
+  },
 ];
 
 export const APP_CONFIG = {
@@ -81,6 +99,7 @@ export const APP_CONFIG = {
   routerBasename: normalizeBasePath(import.meta.env.VITE_BASE_PATH).replace(/\/+$/, '') || '/',
   apiBaseUrl: normalizeApiBase(import.meta.env.VITE_API_BASE_URL),
   bannerUrl: (import.meta.env.VITE_BANNER_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/BTLfgJ23Tt').trim(),
+  bannerCenter: (import.meta.env.VITE_BANNER_CENTER_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/zz9iRj6vaV').trim(),
   bannerRightUrl: (import.meta.env.VITE_BANNER_RIGHT_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/NTvCaFDEAr').trim(),
   watermarkUrl: (import.meta.env.VITE_WATERMARK_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/CvLpgTgBVE').trim(),
   requireAuth: String(import.meta.env.VITE_REQUIRE_AUTH || 'false').toLowerCase() === 'true',
@@ -89,5 +108,6 @@ export const APP_CONFIG = {
   tablesByYear: {
     '2024': TABLES_2024,
     '2011': TABLES_2011,
+    '2001': TABLES_2001,
   } as Record<CensusYear, Record<CensusTableKey, string>>,
 } as const;

@@ -205,10 +205,11 @@ export function AppShell({ onLogout }: { onLogout?: () => void }) {
           <Link to="/" className="banner-logo-link" onClick={resetGeo} title="Volver al nivel nacional">
             <img
               src={APP_CONFIG.bannerUrl}
-              alt="Ministerio del Poder Popular de Planificación — Instituto Nacional de Estadística"
+              alt="Ministerio del Poder Popular de Planificación"
               className="banner-img"
             />
           </Link>
+          <img src={APP_CONFIG.bannerCenter} alt="Instituto Nacional de Estadística" className="banner-center"/>
           <img src={APP_CONFIG.bannerRightUrl} alt="INE" className="banner-right-img" />
         </div>
       </header>

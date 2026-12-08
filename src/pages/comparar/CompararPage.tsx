@@ -1,13 +1,18 @@
 import './comparar.css';
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Calculator, FileText, GitCompare, Scale, SlidersHorizontal, Table2, TrendingUp } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowLeftRight, Calculator, FileText, GitCompare, History, Scale, SlidersHorizontal, Table2, TrendingUp } from 'lucide-react';
 import { DumbbellChart, type DumbbellRow } from '../../components/charts/AdvancedCharts';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
 import { EduPopover } from '../../components/charts/EduPopover';
 import { RadarChart } from '../../components/charts/SvgCharts';
-import { APP_CONFIG } from '../../config/env';
+import { APP_CONFIG, type CensusYear } from '../../config/env';
 import { CensusYearToggle } from '../../components/layout/CensusYearToggle';
 import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
+import { IntercensalPanel } from './IntercensalPanel';
+import { sortEditionsChrono } from '../../services/data/intercensal';
+import { useCensusCatalog, useCensusTable } from '../../hooks/useCensusQueries';
+import { useShowHistoricalCensuses } from '../../hooks/useGeoParams';
 import {
   computeDemografia,
   computeServiciosRates,
@@ -20,7 +25,6 @@ import {
   safeDiv,
   sumColumns,
 } from '../../services/data/aggregator';
-import { useCensusTable } from '../../hooks/useCensusQueries';
 import { AGE_LABELS, type GeoFilter } from '../../services/data/types';
 
 type CmpCategory = 'resumen' | 'demografia' | 'educacion' | 'vivienda' | 'hogares';
@@ -40,19 +44,55 @@ const fmtDec1Diff = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(1)}`;
 const fmtDec2Diff = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(2)}`;
 
 export default function CompararPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [showHistorical] = useShowHistoricalCensuses();
+  const editions = useCensusCatalog();
+  const chronoYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
+  const defaultYA = chronoYears[Math.max(0, chronoYears.length - 2)] || '2011';
+  const defaultYB = chronoYears[chronoYears.length - 1] || '2024';
+
+  const canCompareCensuses = showHistorical && chronoYears.length >= 2;
+  const cmpMode: 'territorios' | 'censos' =
+    canCompareCensuses && searchParams.get('cmpMode') === 'censos' ? 'censos' : 'territorios';
+  const yearA: CensusYear = searchParams.get('yA') || defaultYA;
+  const yearB: CensusYear = searchParams.get('yB') || defaultYB;
+
+  const setCmpMode = (next: 'territorios' | 'censos') => {
+    const p = new URLSearchParams(searchParams);
+    if (next === 'territorios') {
+      p.delete('cmpMode');
+      p.delete('yA');
+      p.delete('yB');
+    } else {
+      p.set('cmpMode', 'censos');
+      if (!p.get('yA')) p.set('yA', defaultYA);
+      if (!p.get('yB')) p.set('yB', defaultYB);
+    }
+    setSearchParams(p, { replace: true });
+  };
+
+  const setIntercensalYears = (nextA: CensusYear, nextB: CensusYear) => {
+    const p = new URLSearchParams(searchParams);
+    p.set('cmpMode', 'censos');
+    p.set('yA', nextA);
+    p.set('yB', nextB);
+    setSearchParams(p, { replace: true });
+  };
+
   const [cmpA, setCmpA] = useState<GeoFilter>({ ent: '01', mun: '', par: '' });
   const [cmpB, setCmpB] = useState<GeoFilter>({ ent: '23', mun: '', par: '' });
   const [category, setCategory] = useState<CmpCategory>('resumen');
   const [visual, setVisual] = useState<CmpVisual>('dumbbell');
   const [pdfPayload, setPdfPayload] = useState<PdfPreviewPayload | null>(null);
 
-  const qTer = useCensusTable('territorio');
-  const qDem = useCensusTable('demografia');
-  const qEdu = useCensusTable('educacion');
-  const qViv = useCensusTable('viviendaFisica');
-  const qSrv = useCensusTable('viviendaServicios');
-  const qEst = useCensusTable('hogaresEstructura');
-  const qEq = useCensusTable('hogaresEquipamiento');
+  const loadTerritorios = cmpMode === 'territorios';
+  const qTer = useCensusTable('territorio', loadTerritorios);
+  const qDem = useCensusTable('demografia', loadTerritorios);
+  const qEdu = useCensusTable('educacion', loadTerritorios);
+  const qViv = useCensusTable('viviendaFisica', loadTerritorios);
+  const qSrv = useCensusTable('viviendaServicios', loadTerritorios);
+  const qEst = useCensusTable('hogaresEstructura', loadTerritorios);
+  const qEq = useCensusTable('hogaresEquipamiento', loadTerritorios);
 
   const isLoading =
     qTer.isLoading || qDem.isLoading || qEdu.isLoading || qViv.isLoading || qSrv.isLoading || qEst.isLoading || qEq.isLoading;
@@ -113,6 +153,26 @@ export default function CompararPage() {
       moto: safeDiv(num(sEq, 'veh_moto__1'), totEq),
     };
   };
+
+  if (cmpMode === 'censos') {
+    return (
+      <IntercensalPanel
+        yearA={yearA}
+        yearB={yearB}
+        onChangeYears={setIntercensalYears}
+        modeToggle={
+          <div className="segmented" role="tablist" aria-label="Modo de comparación">
+            <button type="button" onClick={() => setCmpMode('territorios')}>
+              <GitCompare size={13} /> Territorio vs Territorio
+            </button>
+            <button type="button" className="active" onClick={() => setCmpMode('censos')}>
+              <History size={13} /> Censo vs Censo
+            </button>
+          </div>
+        }
+      />
+    );
+  }
 
   if (isLoading) return <PageLoading label="Cargando las 7 tablas censales para el comparador territorial..." />;
   if (error) return <PageError message={(error as Error).message} />;
@@ -288,19 +348,31 @@ export default function CompararPage() {
 
   return (
     <div className="stack">
-      <div className="territory-title-row" style={{ padding: '2px 2px 0' }}>
+      <div className="territory-title-row cmp-mode-header">
         <h1 className="territory-title">Comparar Territorios</h1>
-        <CensusYearToggle
-          prefetchTables={[
-            'territorio',
-            'demografia',
-            'educacion',
-            'viviendaFisica',
-            'viviendaServicios',
-            'hogaresEstructura',
-            'hogaresEquipamiento',
-          ]}
-        />
+        <div className="cmp-header-controls">
+          {canCompareCensuses && (
+            <div className="segmented" role="tablist" aria-label="Modo de comparación">
+              <button type="button" className="active" onClick={() => setCmpMode('territorios')}>
+                <GitCompare size={13} /> Territorio vs Territorio
+              </button>
+              <button type="button" onClick={() => setCmpMode('censos')}>
+                <History size={13} /> Censo vs Censo
+              </button>
+            </div>
+          )}
+          <CensusYearToggle
+            prefetchTables={[
+              'territorio',
+              'demografia',
+              'educacion',
+              'viviendaFisica',
+              'viviendaServicios',
+              'hogaresEstructura',
+              'hogaresEquipamiento',
+            ]}
+          />
+        </div>
       </div>
 
       <div className="cmp-pickers">

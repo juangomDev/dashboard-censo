@@ -22,6 +22,7 @@ import {
 import type { GeoFilter, GeoRowBase } from '../../../services/data/types';
 import { exportRowsToCsv, exportRowsToExcel, type ExportColumn } from '../../../services/export/exporters';
 import { PCT_INDICATORS } from './intercensalConfig';
+import { getDefaultYearPair, PeriodPills, type YearPair } from './PeriodPills';
 
 const EMPTY: readonly GeoRowBase[] = [];
 
@@ -29,8 +30,6 @@ interface TablaTabProps {
   geo: GeoFilter;
   territoryName: string;
   allYears: readonly CensusYear[];
-  yearA: CensusYear;
-  yearB: CensusYear;
   terByYear: Record<CensusYear, GeoRowBase[]>;
 }
 
@@ -38,10 +37,11 @@ export const TablaTab = memo(function TablaTab({
   geo,
   territoryName,
   allYears,
-  yearA,
-  yearB,
   terByYear,
 }: TablaTabProps) {
+  const [pair, setPair] = useState<YearPair>(() => getDefaultYearPair(allYears));
+  const yearA = pair.a;
+  const yearB = pair.b;
   const [pdfPayload, setPdfPayload] = useState<PdfPreviewPayload | null>(null);
 
   const qDem = useMultiCensusTable('demografia', allYears, true);
@@ -229,6 +229,7 @@ export const TablaTab = memo(function TablaTab({
         headerRight={
           <div className="ic-export-actions">
             {isSyncing && <span className="sync-pill">Sincronizando…</span>}
+            <PeriodPills allYears={allYears} value={pair} onChange={setPair} ariaLabel="Período para variación y CAGR" />
             <button type="button" className="btn-ghost" onClick={() => handleExport('csv')}>
               <Download size={13} /> CSV
             </button>

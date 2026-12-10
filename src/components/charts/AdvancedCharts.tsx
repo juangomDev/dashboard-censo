@@ -44,10 +44,10 @@ export const DumbbellChart = memo(function DumbbellChart({
 }: DumbbellChartProps) {
   const svgW = 580;
   const padL = compact ? 124 : 114;
-  const padR = 58;
-  const padT = 8;
-  const padB = 20;
-  const rowH = compact ? 26 : 30;
+  const padR = compact ? 76 : 58;
+  const padT = 6;
+  const padB = 18;
+  const rowH = compact ? 22 : 30;
   const plotW = svgW - padL - padR;
   const svgH = padT + rows.length * rowH + padB;
   const span = Math.max(max - min, 1);

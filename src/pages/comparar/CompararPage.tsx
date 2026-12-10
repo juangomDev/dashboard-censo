@@ -1,18 +1,21 @@
 import './comparar.css';
-import { useMemo, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Calculator, FileText, GitCompare, History, Scale, SlidersHorizontal, Table2, TrendingUp } from 'lucide-react';
+import { ArrowLeftRight, Calculator, FileText, GitCompare, Scale, SlidersHorizontal, Table2, TrendingUp } from 'lucide-react';
 import { DumbbellChart, type DumbbellRow } from '../../components/charts/AdvancedCharts';
 import { ChartPanel, PageError, PageLoading } from '../../components/charts/ChartPanel';
 import { EduPopover } from '../../components/charts/EduPopover';
 import { RadarChart } from '../../components/charts/SvgCharts';
-import { APP_CONFIG, type CensusYear } from '../../config/env';
+import { APP_CONFIG } from '../../config/env';
 import { CensusYearToggle } from '../../components/layout/CensusYearToggle';
 import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
-import { IntercensalPanel } from './IntercensalPanel';
+import { CompararRail, type CompararView, type IntercensalSubTab } from './components/CompararRail';
 import { sortEditionsChrono } from '../../services/data/intercensal';
+
+const IntercensalPanel = lazy(() =>
+  import('./IntercensalPanel').then((m) => ({ default: m.IntercensalPanel }))
+);
 import { useCensusCatalog, useCensusTable } from '../../hooks/useCensusQueries';
-import { useShowHistoricalCensuses } from '../../hooks/useGeoParams';
 import {
   computeDemografia,
   computeServiciosRates,
@@ -43,41 +46,48 @@ const fmtPpDiff = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(1)} pp`;
 const fmtDec1Diff = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(1)}`;
 const fmtDec2Diff = (d: number) => `${d >= 0 ? '+' : ''}${d.toFixed(2)}`;
 
+const VALID_SUBTABS = new Set<IntercensalSubTab>([
+  'flechas',
+  'piramide',
+  'mapa',
+  'educacion',
+  'vivienda',
+  'servicios',
+  'hogares',
+  'trayectorias',
+  'serie',
+  'tabla',
+]);
+
 export default function CompararPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [showHistorical] = useShowHistoricalCensuses();
   const editions = useCensusCatalog();
   const chronoYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
-  const defaultYA = chronoYears[Math.max(0, chronoYears.length - 2)] || '2011';
-  const defaultYB = chronoYears[chronoYears.length - 1] || '2024';
 
-  const canCompareCensuses = showHistorical && chronoYears.length >= 2;
+  const canCompareCensuses = chronoYears.length >= 2;
   const cmpMode: 'territorios' | 'censos' =
     canCompareCensuses && searchParams.get('cmpMode') === 'censos' ? 'censos' : 'territorios';
-  const yearA: CensusYear = searchParams.get('yA') || defaultYA;
-  const yearB: CensusYear = searchParams.get('yB') || defaultYB;
+  const rawTab = searchParams.get('tab') as IntercensalSubTab | null;
+  const activeSubTab: IntercensalSubTab = rawTab && VALID_SUBTABS.has(rawTab) ? rawTab : 'flechas';
 
-  const setCmpMode = (next: 'territorios' | 'censos') => {
-    const p = new URLSearchParams(searchParams);
-    if (next === 'territorios') {
-      p.delete('cmpMode');
-      p.delete('yA');
-      p.delete('yB');
-    } else {
-      p.set('cmpMode', 'censos');
-      if (!p.get('yA')) p.set('yA', defaultYA);
-      if (!p.get('yB')) p.set('yB', defaultYB);
-    }
-    setSearchParams(p, { replace: true });
-  };
-
-  const setIntercensalYears = (nextA: CensusYear, nextB: CensusYear) => {
-    const p = new URLSearchParams(searchParams);
-    p.set('cmpMode', 'censos');
-    p.set('yA', nextA);
-    p.set('yB', nextB);
-    setSearchParams(p, { replace: true });
-  };
+  const handleSelectView = useCallback(
+    (next: CompararView) => {
+      startTransition(() => {
+        const p = new URLSearchParams(searchParams);
+        if (next === 'territorios') {
+          p.delete('cmpMode');
+          p.delete('tab');
+          p.delete('yA');
+          p.delete('yB');
+        } else {
+          p.set('cmpMode', 'censos');
+          p.set('tab', next);
+        }
+        setSearchParams(p, { replace: true });
+      });
+    },
+    [searchParams, setSearchParams]
+  );
 
   const [cmpA, setCmpA] = useState<GeoFilter>({ ent: '01', mun: '', par: '' });
   const [cmpB, setCmpB] = useState<GeoFilter>({ ent: '23', mun: '', par: '' });
@@ -105,80 +115,74 @@ export default function CompararPage() {
     [terRows]
   );
 
-  const summarize = (f: GeoFilter) => {
-    const sTer = sumColumns(filterRowsByGeo(terRows, f));
-    const sDem = computeDemografia(sumColumns(filterRowsByGeo(qDem.data || [], f)));
-    const sEdu = sumColumns(filterRowsByGeo(qEdu.data || [], f));
-    const sViv = sumColumns(filterRowsByGeo(qViv.data || [], f));
-    const sSrv = computeServiciosRates(sumColumns(filterRowsByGeo(qSrv.data || [], f)));
-    const sEst = sumColumns(filterRowsByGeo(qEst.data || [], f));
-    const sEq = sumColumns(filterRowsByGeo(qEq.data || [], f));
+  const summarize = useCallback(
+    (f: GeoFilter) => {
+      const sTer = sumColumns(filterRowsByGeo(terRows, f));
+      const sDem = computeDemografia(sumColumns(filterRowsByGeo(qDem.data || [], f)));
+      const sEdu = sumColumns(filterRowsByGeo(qEdu.data || [], f));
+      const sViv = sumColumns(filterRowsByGeo(qViv.data || [], f));
+      const sSrv = computeServiciosRates(sumColumns(filterRowsByGeo(qSrv.data || [], f)));
+      const sEst = sumColumns(filterRowsByGeo(qEst.data || [], f));
+      const sEq = sumColumns(filterRowsByGeo(qEq.data || [], f));
 
-    const pob = num(sTer, 'total_personas');
-    const viv = num(sTer, 'total_viviendas');
-    const hog = num(sTer, 'total_hogares');
-    const totViv = num(sViv, 'total_viviendas') || 1;
-    const totHog = num(sEst, 'total_hogares') || 1;
-    const totEq = num(sEq, 'total_hogares') || 1;
+      const pob = num(sTer, 'total_personas');
+      const viv = num(sTer, 'total_viviendas');
+      const hog = num(sTer, 'total_hogares');
+      const totViv = num(sViv, 'total_viviendas') || 1;
+      const totHog = num(sEst, 'total_hogares') || 1;
+      const totEq = num(sEq, 'total_hogares') || 1;
 
-    return {
-      label: getTerritoryMeta(terRows, f).name,
-      pob,
-      viv,
-      hog,
-      persHogar: safeDiv(pob, hog),
-      dem: sDem,
-      alfa10: safeDiv(num(sEdu, 'alfa10_si'), num(sEdu, 'alfa10_si') + num(sEdu, 'alfa10_no')),
-      alfa10Si: num(sEdu, 'alfa10_si'),
-      alfa15: safeDiv(num(sEdu, 'alfa15_si'), num(sEdu, 'alfa15_si') + num(sEdu, 'alfa15_no')),
-      alfa15No: num(sEdu, 'alfa15_no'),
-      univ: safeDiv(num(sEdu, 'univ_si'), num(sEdu, 'univ_si') + num(sEdu, 'univ_no')),
-      univSi: num(sEdu, 'univ_si'),
-      vivOcupPct: safeDiv(num(sViv, 'viv_ocupadas'), totViv),
-      vivDesocPct: safeDiv(num(sViv, 'viv_desocupadas'), totViv),
-      vivConstPct: safeDiv(num(sViv, 'viv_en_construccion'), totViv),
-      casaPct: safeDiv(num(sViv, 'viv_fam_ocup_casa') + num(sViv, 'viv_fam_no_ocup_casa'), totViv),
-      aptoPct: safeDiv(num(sViv, 'viv_fam_ocup_apartamento') + num(sViv, 'viv_fam_no_ocup_apartamento'), totViv),
-      srv: sSrv,
-      hogNucPct: safeDiv(num(sEst, 'tipo_hogar__nuc'), totHog),
-      banoExclPct: safeDiv(num(sEst, 'bano_ducha_exclusivo__1'), num(sEst, 'bano_ducha_exclusivo__1') + num(sEst, 'bano_ducha_exclusivo__2')),
-      cocExclPct: safeDiv(num(sEst, 'cocina_exclusiva__1'), num(sEst, 'cocina_exclusiva__1') + num(sEst, 'cocina_exclusiva__2')),
-      internet: safeDiv(num(sEq, 'tec_internet__1'), totEq),
-      movil: safeDiv(num(sEq, 'tec_movil__1'), totEq),
-      computadora: safeDiv(num(sEq, 'tec_computadora__1'), totEq),
-      nevera: safeDiv(num(sEq, 'art_nevera__1'), totEq),
-      lavadora: safeDiv(num(sEq, 'art_lavadora__1'), totEq),
-      aire: safeDiv(num(sEq, 'art_aire__1'), totEq),
-      carro: safeDiv(num(sEq, 'veh_carro__1'), totEq),
-      moto: safeDiv(num(sEq, 'veh_moto__1'), totEq),
-    };
-  };
+      return {
+        label: getTerritoryMeta(terRows, f).name,
+        pob,
+        viv,
+        hog,
+        persHogar: safeDiv(pob, hog),
+        dem: sDem,
+        alfa10: safeDiv(num(sEdu, 'alfa10_si'), num(sEdu, 'alfa10_si') + num(sEdu, 'alfa10_no')),
+        alfa10Si: num(sEdu, 'alfa10_si'),
+        alfa15: safeDiv(num(sEdu, 'alfa15_si'), num(sEdu, 'alfa15_si') + num(sEdu, 'alfa15_no')),
+        alfa15No: num(sEdu, 'alfa15_no'),
+        univ: safeDiv(num(sEdu, 'univ_si'), num(sEdu, 'univ_si') + num(sEdu, 'univ_no')),
+        univSi: num(sEdu, 'univ_si'),
+        vivOcupPct: safeDiv(num(sViv, 'viv_ocupadas'), totViv),
+        vivDesocPct: safeDiv(num(sViv, 'viv_desocupadas'), totViv),
+        vivConstPct: safeDiv(num(sViv, 'viv_en_construccion'), totViv),
+        casaPct: safeDiv(num(sViv, 'viv_fam_ocup_casa') + num(sViv, 'viv_fam_no_ocup_casa'), totViv),
+        aptoPct: safeDiv(num(sViv, 'viv_fam_ocup_apartamento') + num(sViv, 'viv_fam_no_ocup_apartamento'), totViv),
+        srv: sSrv,
+        hogNucPct: safeDiv(num(sEst, 'tipo_hogar__nuc'), totHog),
+        banoExclPct: safeDiv(num(sEst, 'bano_ducha_exclusivo__1'), num(sEst, 'bano_ducha_exclusivo__1') + num(sEst, 'bano_ducha_exclusivo__2')),
+        cocExclPct: safeDiv(num(sEst, 'cocina_exclusiva__1'), num(sEst, 'cocina_exclusiva__1') + num(sEst, 'cocina_exclusiva__2')),
+        internet: safeDiv(num(sEq, 'tec_internet__1'), totEq),
+        movil: safeDiv(num(sEq, 'tec_movil__1'), totEq),
+        computadora: safeDiv(num(sEq, 'tec_computadora__1'), totEq),
+        nevera: safeDiv(num(sEq, 'art_nevera__1'), totEq),
+        lavadora: safeDiv(num(sEq, 'art_lavadora__1'), totEq),
+        aire: safeDiv(num(sEq, 'art_aire__1'), totEq),
+        carro: safeDiv(num(sEq, 'veh_carro__1'), totEq),
+        moto: safeDiv(num(sEq, 'veh_moto__1'), totEq),
+      };
+    },
+    [terRows, qDem.data, qEdu.data, qViv.data, qSrv.data, qEst.data, qEq.data]
+  );
+
+  const A = useMemo(() => (loadTerritorios && !isLoading ? summarize(cmpA) : null), [loadTerritorios, isLoading, summarize, cmpA]);
+  const B = useMemo(() => (loadTerritorios && !isLoading ? summarize(cmpB) : null), [loadTerritorios, isLoading, summarize, cmpB]);
 
   if (cmpMode === 'censos') {
     return (
-      <IntercensalPanel
-        yearA={yearA}
-        yearB={yearB}
-        onChangeYears={setIntercensalYears}
-        modeToggle={
-          <div className="segmented" role="tablist" aria-label="Modo de comparación">
-            <button type="button" onClick={() => setCmpMode('territorios')}>
-              <GitCompare size={13} /> Territorio vs Territorio
-            </button>
-            <button type="button" className="active" onClick={() => setCmpMode('censos')}>
-              <History size={13} /> Censo vs Censo
-            </button>
-          </div>
-        }
-      />
+      <Suspense fallback={<PageLoading label="Cargando comparador intercensal..." />}>
+        <IntercensalPanel
+          activeSubTab={activeSubTab}
+          onSelectView={handleSelectView}
+        />
+      </Suspense>
     );
   }
 
-  if (isLoading) return <PageLoading label="Cargando las 7 tablas censales para el comparador territorial..." />;
+  if (isLoading || !A || !B) return <PageLoading label="Cargando las 7 tablas censales para el comparador territorial..." />;
   if (error) return <PageError message={(error as Error).message} />;
-
-  const A = summarize(cmpA);
-  const B = summarize(cmpB);
 
   const dumbbellRows: DumbbellRow[] = [
     { label: 'Alfabetismo 15+', aVal: A.alfa15 * 100, bVal: B.alfa15 * 100 },
@@ -351,16 +355,6 @@ export default function CompararPage() {
       <div className="territory-title-row cmp-mode-header">
         <h1 className="territory-title">Comparar Territorios</h1>
         <div className="cmp-header-controls">
-          {canCompareCensuses && (
-            <div className="segmented" role="tablist" aria-label="Modo de comparación">
-              <button type="button" className="active" onClick={() => setCmpMode('territorios')}>
-                <GitCompare size={13} /> Territorio vs Territorio
-              </button>
-              <button type="button" onClick={() => setCmpMode('censos')}>
-                <History size={13} /> Censo vs Censo
-              </button>
-            </div>
-          )}
           <CensusYearToggle
             prefetchTables={[
               'territorio',
@@ -393,21 +387,25 @@ export default function CompararPage() {
         {renderPicker('B', cmpB, setCmpB, B.label)}
       </div>
 
-      <div className="grid-asymmetric grid-stretch">
+      <div className="ic-workspace">
+        <CompararRail activeView="territorios" allYears={chronoYears} onSelectView={handleSelectView} />
+
+        <div className="ic-workspace-main">
+          <div className="grid-asymmetric grid-stretch">
         <ChartPanel
           title={
             visual === 'dumbbell'
-              ? `Dumbbell Comparativo: ${A.label} vs ${B.label}`
+              ? `${A.label} vs ${B.label}`
               : visual === 'piramide'
-                ? `Pirámide Superpuesta: ${A.label} vs ${B.label}`
-                : `Radar de Servicios: ${A.label} vs ${B.label}`
+                ? `Pirámide: ${A.label} vs ${B.label}`
+                : `Radar Servicios: ${A.label} vs ${B.label}`
           }
-          description={
-            visual === 'dumbbell'
-              ? `10 indicadores clave en puntos porcentuales · Azul: ${A.label} · Verde: ${B.label}.`
-              : visual === 'piramide'
-                ? `Barras: ${A.label} · Línea verde: ${B.label} (%).`
-                : `Área azul: ${A.label} · Línea punteada: ${B.label}.`
+          headerRight={
+            <div className="segmented is-compact" role="tablist" aria-label="Tipo de gráfica comparativa">
+              <button type="button" className={visual === 'dumbbell' ? 'active' : ''} onClick={() => setVisual('dumbbell')}>Dumbbell (10)</button>
+              <button type="button" className={visual === 'piramide' ? 'active' : ''} onClick={() => setVisual('piramide')}>Pirámide</button>
+              <button type="button" className={visual === 'radar' ? 'active' : ''} onClick={() => setVisual('radar')}>Radar</button>
+            </div>
           }
           info={{
             title: visual === 'dumbbell' ? 'Dumbbell A vs B' : visual === 'piramide' ? 'Pirámide Superpuesta' : 'Radar Comparativo',
@@ -460,14 +458,6 @@ export default function CompararPage() {
             </>
           }
         >
-          <div style={{ marginBottom: 8 }}>
-            <div className="segmented">
-              <button type="button" className={visual === 'dumbbell' ? 'active' : ''} onClick={() => setVisual('dumbbell')}>Dumbbell (10)</button>
-              <button type="button" className={visual === 'piramide' ? 'active' : ''} onClick={() => setVisual('piramide')}>Pirámide</button>
-              <button type="button" className={visual === 'radar' ? 'active' : ''} onClick={() => setVisual('radar')}>Radar Servicios</button>
-            </div>
-          </div>
-
           {visual === 'dumbbell' ? (
             <DumbbellChart
               rows={dumbbellRows}
@@ -537,7 +527,21 @@ export default function CompararPage() {
 
         <ChartPanel
           title="Contraste Directo de Indicadores"
-          description="40 indicadores censales en 5 dimensiones (Dif = A − B)."
+          headerRight={
+            <div className="segmented is-compact" role="tablist" aria-label="Dimensión de contraste">
+              {([
+                ['resumen', 'Resumen'],
+                ['demografia', 'Demog.'],
+                ['educacion', 'Educ.'],
+                ['vivienda', 'Vivienda'],
+                ['hogares', 'Hogares'],
+              ] as const).map(([k, lbl]) => (
+                <button key={k} type="button" className={category === k ? 'active' : ''} onClick={() => setCategory(k)}>
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          }
           info={{
             title: 'Contraste Directo',
             badge: `Dimensión: ${category === 'resumen' ? 'Resumen' : category === 'demografia' ? 'Demografía' : category === 'educacion' ? 'Educación' : category === 'vivienda' ? 'Vivienda' : 'Hogares'}`,
@@ -574,22 +578,6 @@ export default function CompararPage() {
             </EduPopover>
           }
         >
-          <div style={{ marginBottom: 8 }}>
-            <div className="segmented">
-              {([
-                ['resumen', 'Resumen'],
-                ['demografia', 'Demog.'],
-                ['educacion', 'Educ.'],
-                ['vivienda', 'Vivienda'],
-                ['hogares', 'Hogares'],
-              ] as const).map(([k, lbl]) => (
-                <button key={k} type="button" className={category === k ? 'active' : ''} onClick={() => setCategory(k)}>
-                  {lbl}
-                </button>
-              ))}
-            </div>
-          </div>
-
           <div className="data-table-wrap u-flex-1">
             <table className="data-table">
               <thead>
@@ -615,6 +603,8 @@ export default function CompararPage() {
             </table>
           </div>
         </ChartPanel>
+          </div>
+        </div>
       </div>
 
       <PdfPreviewModal payload={pdfPayload} onClose={() => setPdfPayload(null)} />

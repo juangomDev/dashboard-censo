@@ -13,25 +13,27 @@ import { useMultiCensusTable } from '../../../hooks/useCensusQueries';
 import { computePpDelta, summarizeTerritoryForYear } from '../../../services/data/intercensal';
 import type { GeoFilter, GeoRowBase } from '../../../services/data/types';
 import { PCT_INDICATORS, SUMMARY_KEYS, type IndicatorGroup } from './intercensalConfig';
+import { getDefaultYearPair, PeriodPills, type YearPair } from './PeriodPills';
 
 const EMPTY: readonly GeoRowBase[] = [];
 
 interface FlechasTabProps {
   geo: GeoFilter;
   territoryName: string;
-  yearA: CensusYear;
-  yearB: CensusYear;
+  allYears: readonly CensusYear[];
   terByYear: Record<CensusYear, GeoRowBase[]>;
 }
 
 export const FlechasTab = memo(function FlechasTab({
   geo,
   territoryName,
-  yearA,
-  yearB,
+  allYears,
   terByYear,
 }: FlechasTabProps) {
   const [indGroup, setIndGroup] = useState<IndicatorGroup>('resumen');
+  const [pair, setPair] = useState<YearPair>(() => getDefaultYearPair(allYears));
+  const yearA = pair.a;
+  const yearB = pair.b;
   const pairYears = useMemo(() => (yearA === yearB ? [yearB] : [yearA, yearB]), [yearA, yearB]);
 
   const qEdu = useMultiCensusTable('educacion', pairYears, true);
@@ -94,20 +96,23 @@ export const FlechasTab = memo(function FlechasTab({
 
   return (
     <div className="stack">
-      <div className="ic-filter-row">
-        <span className="ic-filter-lbl">Dimensión:</span>
-        <div className="segmented" role="tablist" aria-label="Dimensión de indicadores">
-          <button type="button" className={indGroup === 'resumen' ? 'active' : ''} onClick={() => setIndGroup('resumen')}>
-            Resumen clave
-          </button>
-          <button type="button" className={indGroup === 'servicios' ? 'active' : ''} onClick={() => setIndGroup('servicios')}>
-            Servicios básicos
-          </button>
-          <button type="button" className={indGroup === 'hogares' ? 'active' : ''} onClick={() => setIndGroup('hogares')}>
-            Hogares y TIC
-          </button>
+      <div className="ic-subnav">
+        <div className="ic-filter-row">
+          <span className="ic-filter-lbl">Dimensión:</span>
+          <div className="segmented" role="tablist" aria-label="Dimensión de indicadores">
+            <button type="button" className={indGroup === 'resumen' ? 'active' : ''} onClick={() => setIndGroup('resumen')}>
+              Resumen clave
+            </button>
+            <button type="button" className={indGroup === 'servicios' ? 'active' : ''} onClick={() => setIndGroup('servicios')}>
+              Servicios básicos
+            </button>
+            <button type="button" className={indGroup === 'hogares' ? 'active' : ''} onClick={() => setIndGroup('hogares')}>
+              Hogares y TIC
+            </button>
+          </div>
+          {isSyncing && <span className="sync-pill">Sincronizando censos…</span>}
         </div>
-        {isSyncing && <span className="sync-pill">Sincronizando censos…</span>}
+        <PeriodPills allYears={allYears} value={pair} onChange={setPair} ariaLabel="Período para Flechas y Variación" />
       </div>
 
       <div className="grid-2 grid-stretch">

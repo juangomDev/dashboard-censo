@@ -279,13 +279,16 @@ export function ChoroplethMap({
   lakePath,
   showContext = false,
   selectedCode,
+  highlightedCode,
   onSelect,
+  onHoverCode,
   formatVal,
   metricLabel,
   legendLabel,
   customColorFor,
   customLegend,
   missingNotice,
+  sourceLabelOverride,
   levelKey = 'national',
   levelDepth = 0,
   backLabel,
@@ -299,13 +302,16 @@ export function ChoroplethMap({
   lakePath?: string;
   showContext?: boolean;
   selectedCode?: string;
+  highlightedCode?: string | null;
   onSelect: (code: string) => void;
+  onHoverCode?: (code: string | null) => void;
   formatVal: (v: number) => string;
   metricLabel: string;
   legendLabel?: string;
   customColorFor?: (v: number) => string;
   customLegend?: ReactNode;
   missingNotice?: string;
+  sourceLabelOverride?: string;
   levelKey?: string;
   levelDepth?: number;
   backLabel?: string;
@@ -350,7 +356,14 @@ export function ChoroplethMap({
   };
 
   return (
-    <div ref={stageRef} className="map-stage" onMouseLeave={() => setTip(null)}>
+    <div
+      ref={stageRef}
+      className="map-stage"
+      onMouseLeave={() => {
+        setTip(null);
+        onHoverCode?.(null);
+      }}
+    >
       {onBack && backLabel && (
         <div className="map-nav-overlay">
           <button type="button" className="map-back-btn" onClick={onBack} title={`Volver a ${backLabel}`}>
@@ -434,6 +447,7 @@ export function ChoroplethMap({
         {features.map((f) => {
           const noData = f.hasData === false;
           const isSel = !noData && selectedCode === f.cod;
+          const isHoverSync = Boolean(highlightedCode && highlightedCode === f.cod);
           const isDim = Boolean(selectedCode) && !isSel;
           return (
             <path
@@ -441,11 +455,12 @@ export function ChoroplethMap({
               className={
                 noData
                   ? `ven-nodata-path ${isDim ? 'dimmed' : ''}`
-                  : `ven-state-path ${isSel ? 'selected' : ''} ${isDim ? 'dimmed' : ''}`
+                  : `ven-state-path ${isSel || isHoverSync ? 'selected' : ''} ${isDim ? 'dimmed' : ''}`
               }
               d={f.d}
               fill={noData ? 'var(--map-nodata)' : colorFor(f.val)}
               onClick={noData ? undefined : () => onSelect(f.cod)}
+              onMouseEnter={() => onHoverCode?.(f.cod)}
               onMouseMove={(e) =>
                 handleMove(
                   e,
@@ -458,7 +473,10 @@ export function ChoroplethMap({
                       }
                 )
               }
-              onMouseLeave={() => setTip(null)}
+              onMouseLeave={() => {
+                setTip(null);
+                onHoverCode?.(null);
+              }}
             />
           );
         })}
@@ -495,7 +513,7 @@ export function ChoroplethMap({
           alt=""
           className="map-watermark-img"
         />
-        <span className="map-source-caption">{censusMeta.sourceLabel}</span>
+        <span className="map-source-caption">{sourceLabelOverride ?? censusMeta.sourceLabel}</span>
       </div>
 
       {tip && (

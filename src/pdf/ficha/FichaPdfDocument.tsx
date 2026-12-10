@@ -1,96 +1,14 @@
-import { Document, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
-import { PdfHouseholdHistogram, PdfRefBar, PdfTerritorySilhouette, PdfVectorPyramid } from '../shared/PdfCharts';
-import { PdfFooter, PdfHeader, PdfSectionHeading, PdfWatermark } from '../shared/PdfChrome';
+import { Document, Image, Page, Text, View } from '@react-pdf/renderer';
+import { pdfFmtDec, pdfFmtInt, pdfFmtPct, pdfSafeDiv } from '../shared/pdfTheme';
 import {
-  PDF_COLORS,
-  PDF_DORM_COLORS,
-  pdfBaseStyles as base,
-  pdfFmtDec,
-  pdfFmtInt,
-  pdfFmtPct,
-  pdfSafeDiv,
-} from '../shared/pdfTheme';
+  EditorialBar,
+  EditorialDormSegmentedBar,
+  EditorialHouseholdHistogram,
+  EditorialMapBalance,
+  EditorialVectorPyramid,
+} from './FichaEditorialCharts';
+import { ED_COLORS, ED_DORM_COLORS, edStyles as st } from './fichaEditorialTheme';
 import type { FichaPdfData } from './fichaPdfTypes';
-
-const s = StyleSheet.create({
-  row2: { flexDirection: 'row', gap: 16 },
-  col60: { width: '60%' },
-  col40: { width: '40%' },
-  col54: { width: '54%' },
-  col46: { width: '46%' },
-  col50: { width: '48.5%' },
-  narrativeBox: {
-    backgroundColor: PDF_COLORS.well,
-    borderLeftWidth: 2.5,
-    borderLeftColor: PDF_COLORS.accent,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 3,
-    marginBottom: 9,
-  },
-  narrativeText: { fontSize: 8.4, lineHeight: 1.45, color: PDF_COLORS.inkSec },
-  noteText: { fontSize: 7.9, lineHeight: 1.42, color: PDF_COLORS.inkSec, marginTop: 7 },
-  flatRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingVertical: 6,
-    borderTopWidth: 0.75,
-    borderTopColor: PDF_COLORS.hairline,
-    borderBottomWidth: 0.75,
-    borderBottomColor: PDF_COLORS.hairline,
-    marginBottom: 8,
-  },
-  flatCell: { flex: 1 },
-  flatLbl: {
-    fontSize: 6.5,
-    fontFamily: 'Helvetica-Bold',
-    color: PDF_COLORS.inkMut,
-    textTransform: 'uppercase',
-    marginBottom: 2,
-  },
-  flatVal: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: PDF_COLORS.ink },
-  flatSub: { fontSize: 7.5, fontFamily: 'Helvetica', color: PDF_COLORS.inkMut },
-  barHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 3 },
-  splitTrack: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginBottom: 6 },
-  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4, marginBottom: 6 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  swatch: { width: 7, height: 7, borderRadius: 1.5 },
-  legendTxt: { fontSize: 7.5, color: PDF_COLORS.inkSec },
-  ageSummaryRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 5,
-    borderTopWidth: 0.75,
-    borderTopColor: PDF_COLORS.hairline,
-    borderBottomWidth: 0.75,
-    borderBottomColor: PDF_COLORS.hairline,
-    marginBottom: 6,
-  },
-  ageSummaryTxt: { fontSize: 7.5, color: PDF_COLORS.inkSec },
-  grid2Cols: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  grid2Item: { width: '47.5%' },
-  grid3Cols: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  grid3Item: { flex: 1 },
-  subHead: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: PDF_COLORS.inkSec, marginBottom: 5 },
-  methodBox: {
-    marginTop: 14,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 0.75,
-    borderColor: PDF_COLORS.hairline,
-    borderRadius: 4,
-    backgroundColor: PDF_COLORS.well,
-  },
-  methodTitle: {
-    fontSize: 7.8,
-    fontFamily: 'Helvetica-Bold',
-    color: PDF_COLORS.navy,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
-    marginBottom: 6,
-  },
-  methodItem: { fontSize: 7.4, lineHeight: 1.42, color: PDF_COLORS.inkSec, marginBottom: 4 },
-});
 
 function buildNarratives(d: FichaPdfData) {
   const pctH = pdfSafeDiv(d.hombres, d.hombres + d.mujeres);
@@ -128,343 +46,512 @@ function buildNarratives(d: FichaPdfData) {
         ? 'en transición demográfica intermedia'
         : 'con una base demográfica predominantemente joven';
 
-  const demNote = `Estructura ${demStage}: por cada 100 menores de 15 años hay ${pdfFmtDec(d.indiceEnvejecimiento, 1)} adultos mayores (65+). La razón de dependencia es de ${pdfFmtDec(d.razonDependencia, 1)}% (${pdfFmtDec(d.depJuvenil, 1)}% juvenil y ${pdfFmtDec(d.depVejez, 1)}% por vejez) y el grupo quinquenal más numeroso es ${d.modalGroup} años.`;
+  const demNote = `Estructura ${demStage}: por cada 100 menores de 15 años hay ${pdfFmtDec(d.indiceEnvejecimiento, 1)} adultos mayores (65+). La razón de dependencia total es de ${pdfFmtDec(d.razonDependencia, 1)}% (${pdfFmtDec(d.depJuvenil, 1)}% juvenil y ${pdfFmtDec(d.depVejez, 1)}% por vejez) y el grupo quinquenal más numeroso es ${d.modalGroup} años.`;
 
-  const sortedSrv = [...d.servicios].sort((a, b) => b.val - a.val);
-  const bestSrv = sortedSrv[0];
-  const worstSrv = sortedSrv[sortedSrv.length - 1];
-  const srvNote = `La cobertura promedio de los 5 servicios básicos alcanza ${pdfFmtPct(d.srvPromedio)}. El servicio con mayor alcance es ${bestSrv.label} (${pdfFmtPct(bestSrv.val)}), mientras que la principal brecha se observa en ${worstSrv.label} (${pdfFmtPct(worstSrv.val)}).`;
+  return { execSummary, demNote };
+}
 
-  const desoc = d.occ[1]?.pct || 0;
-  const vivNote = `El parque habitacional suma ${pdfFmtInt(d.viv)} viviendas, con ${pdfFmtPct(occPct)} ocupadas y ${pdfFmtPct(desoc)} desocupadas. La tipología predominante es ${topViv?.label || 'Casa'} (${pdfFmtPct(topViv?.pct || 0)}).`;
+function EditorialHeader({ bannerUrl, bannerRightUrl }: { bannerUrl: string; bannerRightUrl?: string }) {
+  return (
+    <View style={st.headerWrap} fixed>
+      <View style={st.ribbonRow}>
+        <Text style={st.ribbonLeft}>REPÚBLICA BOLIVARIANA DE VENEZUELA</Text>
+        <Text style={st.ribbonRight}>MINISTERIO DEL PODER POPULAR DE PLANIFICACIÓN · INE · SEGEN</Text>
+      </View>
 
-  const [alfa10, alfa15, univ] = d.educacion;
-  const eduNote = `El alfabetismo alcanza ${pdfFmtPct(alfa10?.val || 0)} en población de 10+ años y ${pdfFmtPct(alfa15?.val || 0)} en 15+ años (estándar UNESCO), mientras que ${pdfFmtPct(univ?.val || 0)} cuenta con título universitario${d.hasRef && univ?.ref !== null ? ` (referencia ${d.refName}: ${pdfFmtPct(univ.ref)})` : ''}.`;
+      {bannerUrl || bannerRightUrl ? (
+        <View style={st.bannerRow}>
+          {bannerUrl ? <Image src={bannerUrl} style={st.bannerImg} /> : <View />}
+          {bannerRightUrl ? <Image src={bannerRightUrl} style={st.bannerRightImg} /> : null}
+        </View>
+      ) : null}
 
-  const movil = d.tic.find((e) => e.label === 'Teléfono móvil');
-  const internet = d.tic.find((e) => e.label === 'Internet');
-  const nevera = d.electrodomesticos.find((e) => e.label === 'Nevera');
-  const carro = d.movilidad.find((e) => e.label === 'Carro');
-  const moto = d.movilidad.find((e) => e.label === 'Moto');
-  const eqNote = `En conectividad, ${pdfFmtPct(movil?.val || 0)} de los hogares dispone de telefonía móvil frente a ${pdfFmtPct(internet?.val || 0)} con internet residencial. En equipamiento destaca la nevera (${pdfFmtPct(nevera?.val || 0)}) y en movilidad particular se registra ${pdfFmtPct(carro?.val || 0)} con carro y ${pdfFmtPct(moto?.val || 0)} con moto.`;
+      <View style={st.tricolorRow}>
+        <View style={st.tricolorY} />
+        <View style={st.tricolorB} />
+        <View style={st.tricolorR} />
+      </View>
+    </View>
+  );
+}
 
-  const unip = d.tamanoHogar[0]?.pct || 0;
-  const seisMas = d.tamanoHogar[5]?.pct || 0;
-  const hogNote = `El tamaño medio es de ${pdfFmtDec(d.persHogar, 2)} personas por hogar: ${pdfFmtPct(unip)} son hogares unipersonales y ${pdfFmtPct(seisMas)} reúnen 6 o más integrantes. El ${pdfFmtPct(d.banoExcl)} dispone de baño exclusivo y el ${pdfFmtPct(d.cocExcl)} de cocina exclusiva.`;
+function EditorialFooter({ territoryName }: { territoryName: string }) {
+  return (
+    <View style={st.footer} fixed>
+      <Text>Instituto Nacional de Estadística (INE) · Ficha Territorial: {territoryName} · Censo Básico 2024</Text>
+      <Text render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
+    </View>
+  );
+}
 
-  return { execSummary, demNote, srvNote, vivNote, eduNote, eqNote, hogNote };
+function EditorialSectionHead({ num, title, legend }: { num: string; title: string; legend?: string }) {
+  return (
+    <View style={st.secHeader}>
+      <Text style={st.secTitle}>
+        <Text style={st.secNum}>{num}. </Text>
+        {title}
+      </Text>
+      {legend ? <Text style={st.secLegend}>{legend}</Text> : null}
+    </View>
+  );
 }
 
 export function FichaPdfDocument({ data }: { data: FichaPdfData }) {
   const notes = buildNarratives(data);
-  const pctH = pdfSafeDiv(data.hombres, data.hombres + data.mujeres);
-  const pctM = pdfSafeDiv(data.mujeres, data.hombres + data.mujeres);
-  const refLegend = data.hasRef ? `Línea vertical (|) = Promedio ${data.refName}` : undefined;
-  const headerStrip = {
-    breadcrumb: data.breadcrumb,
-    territoryName: data.territoryName,
-    pob: data.pob,
-    viv: data.viv,
-    hog: data.hog,
-    persHogar: data.persHogar,
-  };
+  const refLegend = data.hasRef ? `Marca (|) = Promedio ${data.refName}` : undefined;
+
+  const occPct = data.occ[0]?.pct || 0;
+  const topHogar = [...data.tiposHogar].sort((a, b) => b.pct - a.pct)[0];
+  const modalTamano = [...data.tamanoHogar].sort((a, b) => b.pct - a.pct)[0];
+  const topViv = [...data.tiposViv].sort((a, b) => b.pct - a.pct)[0];
+
+  const sortedSrv = [...data.servicios].sort((a, b) => b.val - a.val);
+  const bestSrvLbl = sortedSrv[0]?.label;
+  const worstSrvLbl = sortedSrv[sortedSrv.length - 1]?.label;
 
   return (
     <Document
-      title={`Ficha Territorial ${data.territoryName} — Censo Básico 2024`}
+      title={`Ficha Estadística Territorial — ${data.territoryName} (Censo Básico 2024)`}
       author="Instituto Nacional de Estadística (INE Venezuela)"
-      subject="Boletín Territorial Censo Básico 2024"
+      subject="Ficha Estadística Territorial · Censo Básico 2024"
     >
-      {/* PÁGINA 1: PERFIL Y DEMOGRAFÍA */}
-      <Page size="LETTER" style={base.page}>
-        <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} territoryStrip={headerStrip} />
+      <Page size="A4" style={st.page} wrap>
+        {data.watermarkUrl ? (
+          <View style={st.watermarkWrap} fixed>
+            <Image src={data.watermarkUrl} style={st.watermarkImg} />
+          </View>
+        ) : null}
 
-        <View style={base.section}>
-          <PdfSectionHeading title="Síntesis Territorial" />
-          <View style={s.row2}>
-            <View style={s.col60}>
-              <View style={s.narrativeBox}>
-                <Text style={s.narrativeText}>{notes.execSummary}</Text>
-              </View>
-              <View style={s.flatRow}>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>{data.stat1Label}</Text>
-                  <Text style={s.flatVal}>
-                    {data.stat1Val} {data.stat1Sub ? <Text style={s.flatSub}>{data.stat1Sub}</Text> : null}
-                  </Text>
-                </View>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>{data.stat2Label}</Text>
-                  <Text style={s.flatVal}>{data.stat2Val}</Text>
-                </View>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Edad Mediana</Text>
-                  <Text style={s.flatVal}>{pdfFmtDec(data.edadMediana, 1)} años</Text>
-                </View>
-              </View>
-            </View>
-            <View style={s.col40}>
-              <PdfTerritorySilhouette
-                mapPaths={data.mapPaths}
-                mapIsMulti={data.mapIsMulti}
-                shortMapName={data.shortMapName}
-                badge={data.badge}
-              />
-            </View>
+        <EditorialHeader bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
+
+        {/* PORTADA / BLOQUE EJECUTIVO SUPERIOR */}
+        <View style={st.titleBlock} wrap={false}>
+          <View style={st.kickerRow}>
+            <Text style={st.kicker}>FICHA ESTADÍSTICA TERRITORIAL · CENSO BÁSICO 2024</Text>
+            <Text style={st.genDate}>Emisión: {data.generatedAt}</Text>
+          </View>
+          <Text style={st.mainTitle}>{data.territoryName}</Text>
+          <Text style={st.subTitle}>{data.breadcrumb} · {data.badge}</Text>
+        </View>
+
+        {/* 4 KPIs Ejecutivos */}
+        <View style={st.kpiGrid} wrap={false}>
+          <View style={st.kpiCard}>
+            <Text style={st.kpiLabel}>Población Total</Text>
+            <Text style={st.kpiValue}>{pdfFmtInt(data.pob)}</Text>
+            <Text style={st.kpiSub}>Habitantes censados</Text>
+          </View>
+          <View style={[st.kpiCard, { borderTopColor: ED_COLORS.accent }]}>
+            <Text style={st.kpiLabel}>Viviendas</Text>
+            <Text style={st.kpiValue}>{pdfFmtInt(data.viv)}</Text>
+            <Text style={st.kpiSub}>{pdfFmtPct(occPct)} ocupadas</Text>
+          </View>
+          <View style={[st.kpiCard, { borderTopColor: ED_COLORS.ok }]}>
+            <Text style={st.kpiLabel}>Hogares</Text>
+            <Text style={st.kpiValue}>{pdfFmtInt(data.hog)}</Text>
+            <Text style={st.kpiSub}>Predom.: {topHogar?.label || 'Nuclear'}</Text>
+          </View>
+          <View style={[st.kpiCard, { borderTopColor: ED_COLORS.female }]}>
+            <Text style={st.kpiLabel}>Personas / Hogar</Text>
+            <Text style={st.kpiValue}>{pdfFmtDec(data.persHogar, 2)}</Text>
+            <Text style={st.kpiSub}>Modal: {modalTamano?.label || '—'}</Text>
           </View>
         </View>
 
-        <View style={base.section}>
-          <PdfSectionHeading title="Estructura Demográfica y Pirámide Poblacional" />
-          <View style={s.row2}>
-            <View style={s.col54}>
-              <PdfVectorPyramid hombres={data.hombres} mujeres={data.mujeres} ageBands={data.ageBands} />
+        {/* SECCIÓN 1: SÍNTESIS TERRITORIAL */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="1" title="Síntesis Territorial" />
+
+          <View style={st.narrativeBox}>
+            <Text style={st.narrativeText}>{notes.execSummary}</Text>
+          </View>
+
+          <View style={st.table}>
+            <View style={st.tHead}>
+              <Text style={[st.tHeadTxt, { flex: 1 }]}>{data.stat1Label}</Text>
+              <Text style={[st.tHeadTxt, { flex: 1 }]}>{data.stat2Label}</Text>
+              <Text style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>Edad Mediana</Text>
+              <Text style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>Cobertura Servicios</Text>
             </View>
-            <View style={s.col46}>
-              <View style={s.barHead}>
-                <Text style={{ fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: PDF_COLORS.male }}>
-                  Hombres: {pdfFmtInt(data.hombres)}
-                </Text>
-                <Text style={{ fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: PDF_COLORS.female }}>
-                  Mujeres: {pdfFmtInt(data.mujeres)}
-                </Text>
-              </View>
-              <View style={s.splitTrack}>
-                <View style={{ width: `${pctH * 100}%`, backgroundColor: PDF_COLORS.male }} />
-                <View style={{ width: `${pctM * 100}%`, backgroundColor: PDF_COLORS.female }} />
-              </View>
-
-              <View style={s.flatRow}>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Masculinidad</Text>
-                  <Text style={s.flatVal}>{pdfFmtDec(data.indiceMasculinidad, 1)} <Text style={s.flatSub}>H/100M</Text></Text>
-                </View>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Envejecimiento</Text>
-                  <Text style={s.flatVal}>{pdfFmtDec(data.indiceEnvejecimiento, 1)}</Text>
-                </View>
-              </View>
-
-              <View style={s.flatRow}>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Dependencia</Text>
-                  <Text style={s.flatVal}>{pdfFmtDec(data.razonDependencia, 1)}%</Text>
-                </View>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Mujeres 15–49</Text>
-                  <Text style={s.flatVal}>{pdfFmtPct(data.pctMujeresFertiles)}</Text>
-                </View>
-              </View>
-
-              <View style={s.ageSummaryRow}>
-                <Text style={s.ageSummaryTxt}>{'0–14: '}<Text style={base.bold}>{pdfFmtPct(data.pctJovenes)}</Text></Text>
-                <Text style={s.ageSummaryTxt}>{'15–64: '}<Text style={base.bold}>{pdfFmtPct(data.pctAdultos)}</Text></Text>
-                <Text style={s.ageSummaryTxt}>{'65+: '}<Text style={base.bold}>{pdfFmtPct(data.pctMayores)}</Text></Text>
-              </View>
-
-              <Text style={s.noteText}>{notes.demNote}</Text>
+            <View style={st.tRow}>
+              <Text style={[st.tCellBold, { flex: 1 }]}>
+                {data.stat1Val} {data.stat1Sub ? `(${data.stat1Sub})` : ''}
+              </Text>
+              <Text style={[st.tCellBold, { flex: 1 }]}>{data.stat2Val}</Text>
+              <Text style={[st.tCellNum, { flex: 1 }]}>{pdfFmtDec(data.edadMediana, 1)} años</Text>
+              <Text style={[st.tCellNum, { flex: 1, color: ED_COLORS.accent }]}>{pdfFmtPct(data.srvPromedio)}</Text>
             </View>
           </View>
+
+          <EditorialMapBalance
+            mapPaths={data.mapPaths}
+            mapIsMulti={data.mapIsMulti}
+            shortMapName={data.shortMapName}
+            badge={data.badge}
+            hombres={data.hombres}
+            mujeres={data.mujeres}
+            occPct={occPct}
+          />
         </View>
 
-        <PdfFooter />
-      </Page>
+        {/* SECCIÓN 2: ESTRUCTURA DEMOGRÁFICA Y PIRÁMIDE POBLACIONAL */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="2" title="Estructura Demográfica y Pirámide Poblacional" />
+          <Text style={st.bodyText}>{notes.demNote}</Text>
 
-      {/* PÁGINA 2: EDUCACIÓN, VIVIENDA Y SERVICIOS */}
-      <Page size="LETTER" style={base.page}>
-        <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
-
-        <View style={base.section}>
-          <PdfSectionHeading title="Educación y Alfabetismo" refLegend={refLegend} />
-          <View style={s.grid3Cols}>
-            {data.educacion.map((ed) => (
-              <View key={ed.label} style={s.grid3Item}>
-                <PdfRefBar item={ed} refShort={data.refShort} />
-              </View>
-            ))}
-          </View>
-          <Text style={s.noteText}>{notes.eduNote}</Text>
-        </View>
-
-        <View style={base.section}>
-          <PdfSectionHeading title="Vivienda Física y Condición de Ocupación" />
-          <View style={s.row2}>
-            <View style={s.col50}>
-              <Text style={s.subHead}>Condición de ocupación ({pdfFmtInt(data.viv)} viviendas)</Text>
-              <View style={s.splitTrack}>
-                {data.occ.map((seg) => (
-                  <View key={seg.label} style={{ width: `${seg.pct * 100}%`, backgroundColor: seg.color || PDF_COLORS.accent }} />
-                ))}
-              </View>
-              <View style={s.legendRow}>
-                {data.occ.map((seg) => (
-                  <View key={seg.label} style={s.legendItem}>
-                    <View style={[s.swatch, { backgroundColor: seg.color || PDF_COLORS.accent }]} />
-                    <Text style={s.legendTxt}>
-                      {seg.label}: <Text style={base.bold}>{pdfFmtPct(seg.pct, 1)}</Text>
-                    </Text>
+          <View style={st.row2}>
+            <View style={st.col55}>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { flex: 1.5 }]}>Indicador Demográfico</Text>
+                  <Text style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>Valor</Text>
+                </View>
+                {[
+                  ['Índice de Masculinidad', `${pdfFmtDec(data.indiceMasculinidad, 1)} H/100M`],
+                  ['Índice de Envejecimiento', `${pdfFmtDec(data.indiceEnvejecimiento, 1)} (65+/0–14)`],
+                  ['Razón de Dependencia Total', `${pdfFmtDec(data.razonDependencia, 1)}%`],
+                  ['Dependencia Juvenil / Vejez', `${pdfFmtDec(data.depJuvenil, 1)}% / ${pdfFmtDec(data.depVejez, 1)}%`],
+                  ['Mujeres en Edad Fértil (15–49)', pdfFmtPct(data.pctMujeresFertiles)],
+                ].map(([lbl, val], idx) => (
+                  <View key={lbl} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCell, { flex: 1.5 }]}>{lbl}</Text>
+                    <Text style={[st.tCellNum, { flex: 1 }]}>{val}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={s.noteText}>{notes.vivNote}</Text>
             </View>
-            <View style={s.col50}>
-              <Text style={s.subHead}>Tipología de vivienda (% del total)</Text>
-              {data.tiposViv.map((t) => (
-                <PdfRefBar key={t.label} item={{ label: t.label, val: t.pct, ref: null }} refShort="" />
+
+            <View style={st.col45}>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { flex: 1.3 }]}>Grandes Grupos / Sexo</Text>
+                  <Text style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>Proporción / Total</Text>
+                </View>
+                {[
+                  ['Infancia (0–14 años)', pdfFmtPct(data.pctJovenes)],
+                  ['Edad Activa (15–64 años)', pdfFmtPct(data.pctAdultos)],
+                  ['Adulto Mayor (65+ años)', pdfFmtPct(data.pctMayores)],
+                  ['Total Hombres', pdfFmtInt(data.hombres)],
+                  ['Total Mujeres', pdfFmtInt(data.mujeres)],
+                ].map(([lbl, val], idx) => (
+                  <View key={lbl} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCell, { flex: 1.3 }]}>{lbl}</Text>
+                    <Text style={[st.tCellNum, { flex: 1 }]}>{val}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          <EditorialVectorPyramid
+            hombres={data.hombres}
+            mujeres={data.mujeres}
+            ageBands={data.ageBands}
+            modalGroup={data.modalGroup}
+          />
+        </View>
+
+        {/* SECCIÓN 3: EDUCACIÓN Y ALFABETISMO */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="3" title="Educación y Alfabetismo" legend={refLegend} />
+          <View style={st.table}>
+            <View style={st.tHead}>
+              <Text style={[st.tHeadTxt, { width: '36%' }]}>Indicador Educativo</Text>
+              <Text style={[st.tHeadTxt, { width: '38%' }]}>Cobertura (%)</Text>
+              <Text style={[st.tHeadTxt, { width: '13%', textAlign: 'right' }]}>Territorio</Text>
+              <Text style={[st.tHeadTxt, { width: '13%', textAlign: 'right' }]}>{data.hasRef ? data.refShort : 'Base'}</Text>
+            </View>
+            {data.educacion.map((ed, idx) => (
+              <View key={ed.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                <Text style={[st.tCellBold, { width: '36%' }]}>{ed.label}</Text>
+                <View style={{ width: '38%', paddingRight: 8 }}>
+                  <EditorialBar pct={ed.val} refPct={ed.ref} color={idx === 2 ? ED_COLORS.accent : ED_COLORS.primary} />
+                </View>
+                <Text style={[st.tCellNum, { width: '13%' }]}>{pdfFmtPct(ed.val)}</Text>
+                <Text style={[st.tCellMut, { width: '13%' }]}>
+                  {ed.ref !== null ? pdfFmtPct(ed.ref) : 'Elegible'}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        {/* SECCIÓN 4: VIVIENDA FÍSICA Y CONDICIÓN DE OCUPACIÓN */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="4" title="Vivienda Física y Condición de Ocupación" />
+
+          <Text style={st.subHead}>Condición de Ocupación ({pdfFmtInt(data.viv)} viviendas totales)</Text>
+          <View style={st.table}>
+            <View style={st.tHead}>
+              {data.occ.map((seg) => (
+                <Text key={seg.label} style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>
+                  {seg.label}
+                </Text>
               ))}
-              <Text style={base.microNote}>Base: viviendas familiares registradas (puede diferir de 100% por redondeo o categorías residuales).</Text>
             </View>
-          </View>
-        </View>
-
-        <View style={base.section}>
-          <PdfSectionHeading
-            title={data.hasRef ? `Servicios Básicos vs ${data.refName}` : 'Cobertura de Servicios Básicos'}
-            refLegend={refLegend}
-          />
-          {data.servicios.map((srv) => (
-            <PdfRefBar key={srv.label} item={srv} refShort={data.refShort} />
-          ))}
-          <Text style={s.noteText}>{notes.srvNote}</Text>
-        </View>
-
-        <PdfFooter />
-      </Page>
-
-      {/* PÁGINA 3: ESTRUCTURA, TAMAÑO Y DORMITORIOS DEL HOGAR */}
-      <Page size="LETTER" style={base.page}>
-        <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
-
-        <View style={base.section}>
-          <PdfSectionHeading title="Composición y Privacidad del Hogar" />
-          <View style={s.row2}>
-            <View style={s.col50}>
-              <Text style={s.subHead}>Tipo de hogar ({pdfFmtInt(data.hog)} hogares)</Text>
-              {data.tiposHogar.map((th) => (
-                <PdfRefBar key={th.label} item={{ label: th.label, val: th.pct, ref: null }} refShort="" />
+            <View style={st.tRow}>
+              {data.occ.map((seg) => (
+                <Text key={seg.label} style={[st.tCellNum, { flex: 1 }]}>
+                  {pdfFmtPct(seg.pct, 1)}
+                </Text>
               ))}
             </View>
-            <View style={s.col50}>
-              <Text style={s.subHead}>Condiciones de privacidad</Text>
-              <PdfRefBar item={{ label: 'Baño / Ducha exclusivo', val: data.banoExcl, ref: null }} refShort="" />
-              <PdfRefBar item={{ label: 'Cocina exclusiva', val: data.cocExcl, ref: null }} refShort="" />
-              <View style={s.flatRow}>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Tamaño promedio</Text>
-                  <Text style={s.flatVal}>{pdfFmtDec(data.persHogar, 2)} <Text style={s.flatSub}>pers./hogar</Text></Text>
+          </View>
+
+          <Text style={[st.subHead, { marginTop: 4 }]}>Tipología de Vivienda (% del Total)</Text>
+          <View style={st.table}>
+            <View style={st.tHead}>
+              <Text style={[st.tHeadTxt, { width: '32%' }]}>Tipología</Text>
+              <Text style={[st.tHeadTxt, { width: '44%' }]}>Distribución Proporcional</Text>
+              <Text style={[st.tHeadTxt, { width: '12%', textAlign: 'right' }]}>% Total</Text>
+              <Text style={[st.tHeadTxt, { width: '12%', textAlign: 'right' }]}>Estado</Text>
+            </View>
+            {data.tiposViv.map((t, idx) => {
+              const isPred = t.label === topViv?.label;
+              return (
+                <View
+                  key={t.label}
+                  style={isPred ? [st.tRow, st.tRowHighlight] : idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}
+                >
+                  <Text style={[isPred ? st.tCellBold : st.tCell, { width: '32%' }]}>{t.label}</Text>
+                  <View style={{ width: '44%', paddingRight: 8 }}>
+                    <EditorialBar pct={t.pct} color={isPred ? ED_COLORS.accent : ED_COLORS.primary} />
+                  </View>
+                  <Text style={[st.tCellNum, { width: '12%' }]}>{pdfFmtPct(t.pct, 1)}</Text>
+                  <View style={{ width: '12%', alignItems: 'flex-end' }}>
+                    {isPred ? <Text style={st.badgeAccent}>Predom.</Text> : <Text style={st.tCellMut}>—</Text>}
+                  </View>
                 </View>
-                <View style={s.flatCell}>
-                  <Text style={s.flatLbl}>Hogar predominante</Text>
-                  <Text style={s.flatVal}>
-                    {[...data.tiposHogar].sort((a, b) => b.pct - a.pct)[0]?.label || 'Nuclear'}
-                  </Text>
+              );
+            })}
+          </View>
+          <Text style={st.microNote}>
+            Base: viviendas familiares registradas (puede diferir ligeramente de 100% por redondeo o categorías residuales).
+          </Text>
+        </View>
+
+        {/* SECCIÓN 5: COBERTURA DE SERVICIOS BÁSICOS */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="5" title="Cobertura de Servicios Básicos" legend={refLegend} />
+          <View style={st.table}>
+            <View style={st.tHead}>
+              <Text style={[st.tHeadTxt, { width: '26%' }]}>Servicio Básico</Text>
+              <Text style={[st.tHeadTxt, { width: '38%' }]}>Nivel de Cobertura</Text>
+              <Text style={[st.tHeadTxt, { width: '12%', textAlign: 'right' }]}>Cobertura</Text>
+              <Text style={[st.tHeadTxt, { width: '24%', textAlign: 'right' }]}>Estado</Text>
+            </View>
+            {data.servicios.map((srv, idx) => {
+              const isBest = srv.label === bestSrvLbl;
+              const isWorst = srv.label === worstSrvLbl;
+              return (
+                <View key={srv.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                  <Text style={[st.tCellBold, { width: '26%' }]}>{srv.label}</Text>
+                  <View style={{ width: '38%', paddingRight: 8 }}>
+                    <EditorialBar
+                      pct={srv.val}
+                      refPct={srv.ref}
+                      color={isWorst ? ED_COLORS.alert : isBest ? ED_COLORS.ok : ED_COLORS.primary}
+                    />
+                  </View>
+                  <Text style={[st.tCellNum, { width: '12%' }]}>{pdfFmtPct(srv.val)}</Text>
+                  <View style={{ width: '24%', alignItems: 'flex-end' }}>
+                    {isBest ? (
+                      <Text style={st.badgeOk}>Mayor cobertura</Text>
+                    ) : isWorst ? (
+                      <Text style={st.badgeAlert}>Menor cobertura</Text>
+                    ) : (
+                      <Text style={st.tCellMut}>
+                        {srv.ref !== null ? `${data.refShort}: ${pdfFmtPct(srv.ref)}` : 'Estándar'}
+                      </Text>
+                    )}
+                  </View>
                 </View>
+              );
+            })}
+            <View style={[st.tRow, st.tRowHighlight]}>
+              <Text style={[st.tCellBold, { width: '26%', color: ED_COLORS.primary }]}>Promedio General (5 servicios)</Text>
+              <View style={{ width: '38%', paddingRight: 8 }}>
+                <EditorialBar pct={data.srvPromedio} color={ED_COLORS.accent} />
+              </View>
+              <Text style={[st.tCellNum, { width: '12%', color: ED_COLORS.accent }]}>{pdfFmtPct(data.srvPromedio)}</Text>
+              <Text style={[st.tCellMut, { width: '24%' }]}>Media simple</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* SECCIÓN 6: COMPOSICIÓN Y PRIVACIDAD DEL HOGAR */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="6" title="Composición y Privacidad del Hogar" />
+          <View style={st.row2}>
+            <View style={st.col50}>
+              <Text style={st.subHead}>Tipo de Hogar ({pdfFmtInt(data.hog)} hogares)</Text>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { flex: 1.2 }]}>Tipo</Text>
+                  <Text style={[st.tHeadTxt, { flex: 1.4 }]}>Proporción</Text>
+                  <Text style={[st.tHeadTxt, { width: 38, textAlign: 'right' }]}>%</Text>
+                </View>
+                {data.tiposHogar.map((th, idx) => (
+                  <View key={th.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCell, { flex: 1.2 }]}>{th.label}</Text>
+                    <View style={{ flex: 1.4, paddingRight: 6 }}>
+                      <EditorialBar pct={th.pct} color={th.label === topHogar?.label ? ED_COLORS.accent : ED_COLORS.primary} />
+                    </View>
+                    <Text style={[st.tCellNum, { width: 38 }]}>{pdfFmtPct(th.pct, 1)}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View style={st.col50}>
+              <Text style={st.subHead}>Condiciones de Privacidad y Síntesis</Text>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { flex: 1.5 }]}>Condición</Text>
+                  <Text style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>Valor</Text>
+                </View>
+                {[
+                  ['Cocina exclusiva', pdfFmtPct(data.cocExcl)],
+                  ['Baño / Ducha exclusivo', pdfFmtPct(data.banoExcl)],
+                  ['Tamaño promedio', `${pdfFmtDec(data.persHogar, 2)} pers./hogar`],
+                  ['Hogar predominante', topHogar?.label || 'Nuclear'],
+                ].map(([lbl, val], idx) => (
+                  <View key={lbl} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCell, { flex: 1.5 }]}>{lbl}</Text>
+                    <Text style={[st.tCellNum, { flex: 1 }]}>{val}</Text>
+                  </View>
+                ))}
               </View>
             </View>
           </View>
-          <Text style={s.noteText}>{notes.hogNote}</Text>
-        </View>
 
-        <View style={base.section}>
-          <PdfSectionHeading title="Tamaño del Hogar (Integrantes)" />
-          <PdfHouseholdHistogram slices={data.tamanoHogar} />
-          <Text style={base.microNote}>Distribución porcentual de hogares según número de personas residentes.</Text>
-        </View>
+          <Text style={[st.subHead, { marginTop: 4 }]}>Tamaño del Hogar (Integrantes · Barra modal resaltada)</Text>
+          <EditorialHouseholdHistogram slices={data.tamanoHogar} />
 
-        <View style={base.section}>
-          <PdfSectionHeading title="Cuartos para Dormir (% de Hogares)" />
-          <View style={s.splitTrack}>
-            {data.cuartosDormir.map((c, idx) => (
-              <View key={c.label} style={{ width: `${c.pct * 100}%`, backgroundColor: PDF_DORM_COLORS[idx % PDF_DORM_COLORS.length] }} />
-            ))}
-          </View>
-          <View style={s.flatRow}>
-            {data.cuartosDormir.map((c, idx) => (
-              <View key={c.label} style={s.flatCell}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginBottom: 2 }}>
-                  <View style={[s.swatch, { backgroundColor: PDF_DORM_COLORS[idx % PDF_DORM_COLORS.length] }]} />
-                  <Text style={s.flatLbl}>{c.label}</Text>
+          <Text style={[st.subHead, { marginTop: 8 }]}>Cuartos para Dormir (% de Hogares)</Text>
+          <EditorialDormSegmentedBar slices={data.cuartosDormir} />
+          <View style={st.table}>
+            <View style={st.tHead}>
+              {data.cuartosDormir.map((c) => (
+                <Text key={c.label} style={[st.tHeadTxt, { flex: 1, textAlign: 'right' }]}>
+                  {c.label}
+                </Text>
+              ))}
+            </View>
+            <View style={st.tRow}>
+              {data.cuartosDormir.map((c, idx) => (
+                <View key={c.label} style={{ flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' }}>
+                  <View
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: 1.5,
+                      backgroundColor: ED_DORM_COLORS[idx % ED_DORM_COLORS.length],
+                      marginRight: 3,
+                    }}
+                  />
+                  <Text style={st.tCellNum}>{pdfFmtPct(c.pct, 1)}</Text>
                 </View>
-                <Text style={s.flatVal}>{pdfFmtPct(c.pct, 1)}</Text>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* SECCIÓN 7: CONECTIVIDAD Y TIC (% DE HOGARES) */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="7" title="Conectividad y TIC (% de Hogares)" legend={refLegend} />
+          <View style={st.table}>
+            <View style={st.tHead}>
+              <Text style={[st.tHeadTxt, { width: '32%' }]}>Tecnología / Servicio TIC</Text>
+              <Text style={[st.tHeadTxt, { width: '42%' }]}>Hogares con Acceso</Text>
+              <Text style={[st.tHeadTxt, { width: '13%', textAlign: 'right' }]}>Cobertura</Text>
+              <Text style={[st.tHeadTxt, { width: '13%', textAlign: 'right' }]}>{data.hasRef ? data.refShort : 'Base'}</Text>
+            </View>
+            {data.tic.map((item, idx) => (
+              <View key={item.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                <Text style={[st.tCellBold, { width: '32%' }]}>{item.label}</Text>
+                <View style={{ width: '42%', paddingRight: 8 }}>
+                  <EditorialBar pct={item.val} refPct={item.ref} color={ED_COLORS.primary} />
+                </View>
+                <Text style={[st.tCellNum, { width: '13%' }]}>{pdfFmtPct(item.val)}</Text>
+                <Text style={[st.tCellMut, { width: '13%' }]}>
+                  {item.ref !== null ? pdfFmtPct(item.ref) : 'Hogares'}
+                </Text>
               </View>
             ))}
           </View>
         </View>
 
-        <PdfFooter />
-      </Page>
-
-      {/* PÁGINA 4: CONECTIVIDAD (TIC), ELECTRODOMÉSTICOS, MOVILIDAD Y NOTA METODOLÓGICA */}
-      <Page size="LETTER" style={base.page}>
-        <PdfWatermark url={data.watermarkUrl} />
-        <PdfHeader generatedAt={data.generatedAt} bannerUrl={data.bannerUrl} bannerRightUrl={data.bannerRightUrl} />
-
-        <View style={base.section}>
-          <PdfSectionHeading
-            title={data.hasRef ? `Conectividad y TIC vs ${data.refName}` : 'Conectividad y TIC (% de Hogares)'}
-            refLegend={refLegend}
-          />
-          <View style={s.grid2Cols}>
-            {data.tic.map((item) => (
-              <View key={item.label} style={s.grid2Item}>
-                <PdfRefBar item={item} refShort={data.refShort} />
+        {/* SECCIÓN 8: ELECTRODOMÉSTICOS Y MOVILIDAD PARTICULAR (% DE HOGARES) */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="8" title="Electrodomésticos y Movilidad Particular (% de Hogares)" legend={refLegend} />
+          <View style={st.row2}>
+            <View style={st.col58}>
+              <Text style={st.subHead}>Electrodomésticos del Hogar</Text>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { width: '36%' }]}>Artefacto</Text>
+                  <Text style={[st.tHeadTxt, { width: '42%' }]}>Cobertura</Text>
+                  <Text style={[st.tHeadTxt, { width: '22%', textAlign: 'right' }]}>% Hog.</Text>
+                </View>
+                {data.electrodomesticos.map((item, idx) => (
+                  <View key={item.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCell, { width: '36%' }]}>{item.label}</Text>
+                    <View style={{ width: '42%', paddingRight: 6 }}>
+                      <EditorialBar pct={item.val} refPct={item.ref} color={ED_COLORS.primary} />
+                    </View>
+                    <Text style={[st.tCellNum, { width: '22%' }]}>{pdfFmtPct(item.val)}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
-        </View>
+            </View>
 
-        <View style={base.section}>
-          <PdfSectionHeading
-            title={data.hasRef ? `Electrodomésticos del Hogar vs ${data.refName}` : 'Electrodomésticos del Hogar (%)'}
-            refLegend={refLegend}
-          />
-          <View style={s.grid2Cols}>
-            {data.electrodomesticos.map((item) => (
-              <View key={item.label} style={s.grid2Item}>
-                <PdfRefBar item={item} refShort={data.refShort} />
+            <View style={st.col42}>
+              <Text style={st.subHead}>Movilidad Particular</Text>
+              <View style={st.table}>
+                <View style={st.tHead}>
+                  <Text style={[st.tHeadTxt, { width: '34%' }]}>Vehículo</Text>
+                  <Text style={[st.tHeadTxt, { width: '40%' }]}>Tenencia</Text>
+                  <Text style={[st.tHeadTxt, { width: '26%', textAlign: 'right' }]}>% Hog.</Text>
+                </View>
+                {data.movilidad.map((item, idx) => (
+                  <View key={item.label} style={idx % 2 === 1 ? [st.tRow, st.tRowAlt] : st.tRow}>
+                    <Text style={[st.tCellBold, { width: '34%' }]}>{item.label}</Text>
+                    <View style={{ width: '40%', paddingRight: 6 }}>
+                      <EditorialBar pct={item.val} refPct={item.ref} color={ED_COLORS.accent} />
+                    </View>
+                    <Text style={[st.tCellNum, { width: '26%' }]}>{pdfFmtPct(item.val)}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
+            </View>
           </View>
         </View>
 
-        <View style={base.section}>
-          <PdfSectionHeading
-            title={data.hasRef ? `Movilidad Particular vs ${data.refName}` : 'Movilidad Particular (% de Hogares)'}
-            refLegend={refLegend}
-          />
-          <View style={s.grid3Cols}>
-            {data.movilidad.map((item) => (
-              <View key={item.label} style={s.grid3Item}>
-                <PdfRefBar item={item} refShort={data.refShort} />
-              </View>
-            ))}
-          </View>
-          <View style={[s.narrativeBox, { marginTop: 10 }]}>
-            <Text style={s.narrativeText}>{notes.eqNote}</Text>
+        {/* SECCIÓN 9: NOTA METODOLÓGICA Y ALCANCE */}
+        <View style={st.section} wrap={false}>
+          <EditorialSectionHead num="9" title="Nota Metodológica y Alcance" />
+          <View style={st.methodBox}>
+            <Text style={st.methodItem}>
+              <Text style={st.bold}>Definiciones operativas: </Text>
+              La vivienda corresponde a la estructura física independiente destinada a alojamiento; el hogar agrupa a la persona o conjunto de personas (con o sin vínculo familiar) que residen habitualmente en la vivienda y comparten gastos de alimentación.
+            </Text>
+            <Text style={st.methodItem}>
+              <Text style={st.bold}>Cálculo de indicadores: </Text>
+              Las tasas de alfabetismo (10+ años y estándar UNESCO 15+) y de título universitario excluyen la categoría No Aplica. Los servicios básicos se calculan sobre la base de viviendas con información válida declarada, y los indicadores de TIC, equipamiento y movilidad sobre el total de hogares censados.
+            </Text>
+            <Text style={st.methodItem}>
+              <Text style={st.bold}>Referencias comparativas: </Text>
+              En los niveles estatal, municipal y parroquial, la marca vertical (|) sobre las barras indica el promedio del nivel territorial inmediato superior (Nacional, Estatal o Municipal).
+            </Text>
+            <Text style={[st.methodItem, { marginBottom: 0 }]}>
+              <Text style={st.bold}>Fuente oficial: </Text>
+              Instituto Nacional de Estadística (INE) · Censo Básico 2024 · divulgacion.ine.gob.ve/dashboard.
+            </Text>
           </View>
         </View>
 
-        <View style={s.methodBox}>
-          <Text style={s.methodTitle}>Nota Metodológica y Alcance · Censo Básico 2024</Text>
-          <Text style={s.methodItem}>
-            <Text style={base.bold}>Definiciones operativas: </Text>
-            La vivienda corresponde a la estructura física independiente destinada a alojamiento; el hogar agrupa a la persona o conjunto de personas (con o sin vínculo familiar) que residen habitualmente en la vivienda y comparten gastos de alimentación.
-          </Text>
-          <Text style={s.methodItem}>
-            <Text style={base.bold}>Cálculo de indicadores: </Text>
-            Las tasas de alfabetismo (10+ años y estándar UNESCO 15+) y de título universitario excluyen la categoría No Aplica. Los servicios básicos se calculan sobre la base de viviendas con información válida declarada, y los indicadores de TIC, equipamiento y movilidad sobre el total de hogares censados.
-          </Text>
-          <Text style={[s.methodItem, { marginBottom: 0 }]}>
-            <Text style={base.bold}>Referencias comparativas: </Text>
-            En los niveles estatal, municipal y parroquial, la marca vertical (|) sobre cada barra y el porcentaje entre paréntesis indican el promedio del nivel territorial inmediato superior (Nacional, Estatal o Municipal).
-          </Text>
-        </View>
-
-        <PdfFooter />
+        <EditorialFooter territoryName={data.territoryName} />
       </Page>
     </Document>
   );

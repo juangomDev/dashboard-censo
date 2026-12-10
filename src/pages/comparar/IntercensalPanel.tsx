@@ -1,42 +1,45 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Building2, Home, Layers, Scale, Table2, TrendingUp, UserCheck, Users } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { PageError, PageLoading } from '../../components/charts/ChartPanel';
-import type { CensusYear } from '../../config/env';
 import { useCensusCatalog, useMultiCensusTable } from '../../hooks/useCensusQueries';
-import { filterRowsByGeo, fmtDec, fmtInt, getTerritoryMeta, num, sumColumns } from '../../services/data/aggregator';
-import {
-  checkTerritorialComparability,
-  computeAbsDelta,
-  computeCagr,
-  computeRelPct,
-  fmtNullableCagr,
-  fmtNullableRelPct,
-  getYearsSpan,
-  sortEditionsChrono,
-} from '../../services/data/intercensal';
+import { getTerritoryMeta } from '../../services/data/aggregator';
+import { checkTerritorialComparability, sortEditionsChrono } from '../../services/data/intercensal';
 import type { GeoFilter, GeoRowBase } from '../../services/data/types';
-import { FlechasTab } from './components/FlechasTab';
-import { PiramideTab } from './components/PiramideTab';
-import { SerieTab } from './components/SerieTab';
-import { TablaTab } from './components/TablaTab';
+import { CompararRail, type CompararView, type IntercensalSubTab } from './components/CompararRail';
 
-type IntercensalSubTab = 'flechas' | 'piramide' | 'serie' | 'tabla';
+const FlechasTab = lazy(() => import('./components/FlechasTab').then((m) => ({ default: m.FlechasTab })));
+const PiramideTab = lazy(() => import('./components/PiramideTab').then((m) => ({ default: m.PiramideTab })));
+const MapaCambioTab = lazy(() => import('./components/MapaCambioTab').then((m) => ({ default: m.MapaCambioTab })));
+const EducacionIntercensalTab = lazy(() =>
+  import('./components/EducacionIntercensalTab').then((m) => ({ default: m.EducacionIntercensalTab }))
+);
+const ViviendaIntercensalTab = lazy(() =>
+  import('./components/ViviendaIntercensalTab').then((m) => ({ default: m.ViviendaIntercensalTab }))
+);
+const ServiciosIntercensalTab = lazy(() =>
+  import('./components/ServiciosIntercensalTab').then((m) => ({ default: m.ServiciosIntercensalTab }))
+);
+const HogaresIntercensalTab = lazy(() =>
+  import('./components/HogaresIntercensalTab').then((m) => ({ default: m.HogaresIntercensalTab }))
+);
+const TrayectoriasTab = lazy(() =>
+  import('./components/TrayectoriasTab').then((m) => ({ default: m.TrayectoriasTab }))
+);
+const SerieTab = lazy(() => import('./components/SerieTab').then((m) => ({ default: m.SerieTab })));
+const TablaTab = lazy(() => import('./components/TablaTab').then((m) => ({ default: m.TablaTab })));
 
 const EMPTY_ROWS: GeoRowBase[] = [];
 
 interface IntercensalPanelProps {
-  yearA: CensusYear;
-  yearB: CensusYear;
-  onChangeYears: (yA: CensusYear, yB: CensusYear) => void;
-  modeToggle?: ReactNode;
+  activeSubTab: IntercensalSubTab;
+  onSelectView: (view: CompararView) => void;
 }
 
-export function IntercensalPanel({ yearA, yearB, onChangeYears, modeToggle }: IntercensalPanelProps) {
+export function IntercensalPanel({ activeSubTab, onSelectView }: IntercensalPanelProps) {
   const [searchParams, setSearchParams] = useSearchParams();
   const editions = useCensusCatalog();
   const allYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
-  const [subTab, setSubTab] = useState<IntercensalSubTab>('flechas');
 
   const geo: GeoFilter = useMemo(
     () => ({
@@ -61,21 +64,10 @@ export function IntercensalPanel({ yearA, yearB, onChangeYears, modeToggle }: In
     [searchParams, setSearchParams]
   );
 
-  // Ensure effYearA < effYearB chronologically
   const latestYear = allYears[allYears.length - 1] || '2024';
-  const prevYear = allYears[Math.max(0, allYears.length - 2)] || latestYear;
-  const rawA = allYears.includes(yearA) ? yearA : prevYear;
-  const rawB = allYears.includes(yearB) ? yearB : latestYear;
-  const [effYearA, effYearB] =
-    Number(rawA) <= Number(rawB) ? [rawA, rawB] : [rawB, rawA];
-
   const qTer = useMultiCensusTable('territorio', allYears, true);
 
-  const terRefRows = qTer.dataByYear[effYearB]?.length
-    ? qTer.dataByYear[effYearB]
-    : qTer.dataByYear[latestYear]?.length
-      ? qTer.dataByYear[latestYear]
-      : EMPTY_ROWS;
+  const terRefRows = qTer.dataByYear[latestYear]?.length ? qTer.dataByYear[latestYear] : EMPTY_ROWS;
 
   const entidades = useMemo(
     () =>
@@ -106,86 +98,21 @@ export function IntercensalPanel({ yearA, yearB, onChangeYears, modeToggle }: In
     [qTer.dataByYear, allYears, geo]
   );
 
-  const { territoryName, kpiCards } = useMemo(() => {
-    const pickSums = (y: CensusYear) => {
-      const rows = qTer.dataByYear[y] || EMPTY_ROWS;
-      const s = sumColumns(filterRowsByGeo(rows, geo));
-      const pob = num(s, 'total_personas');
-      const viv = num(s, 'total_viviendas');
-      const hog = num(s, 'total_hogares');
-      const has = pob > 0 || viv > 0;
-      return {
-        pob: has ? pob : null,
-        viv: has ? viv : null,
-        hog: has ? hog : null,
-        persHogar: has && hog > 0 ? pob / hog : null,
-      };
-    };
-    const sA = pickSums(effYearA);
-    const sB = pickSums(effYearB);
-    return {
-      territoryName: getTerritoryMeta(terRefRows, geo).name,
-      kpiCards: [
-        { label: 'Población', tone: 'tone-blue', icon: Users, valA: sA.pob, valB: sB.pob, fmt: (v: number | null) => (v === null ? 'N/D' : fmtInt(v)) },
-        { label: 'Viviendas', tone: 'tone-teal', icon: Home, valA: sA.viv, valB: sB.viv, fmt: (v: number | null) => (v === null ? 'N/D' : fmtInt(v)) },
-        { label: 'Hogares', tone: 'tone-emerald', icon: Building2, valA: sA.hog, valB: sB.hog, fmt: (v: number | null) => (v === null ? 'N/D' : fmtInt(v)) },
-        { label: 'Pers. / Hogar', tone: 'tone-amber', icon: UserCheck, valA: sA.persHogar, valB: sB.persHogar, fmt: (v: number | null) => (v === null ? 'N/D' : fmtDec(v)) },
-      ],
-    };
-  }, [qTer.dataByYear, terRefRows, geo, effYearA, effYearB]);
+  const territoryName = useMemo(() => getTerritoryMeta(terRefRows, geo).name, [terRefRows, geo]);
 
   if (qTer.isLoading && terRefRows.length === 0) {
-    return <PageLoading label={`Cargando datos base (${effYearA} → ${effYearB})...`} />;
+    return <PageLoading label="Cargando datos base intercensales..." />;
   }
   if (qTer.error) {
     return <PageError message={qTer.error.message} />;
   }
 
-  const yearsSpan = getYearsSpan(effYearA, effYearB);
-
   return (
     <div className="stack">
-      {/* Fila 1: Título + 4 KPIs canónicos + línea tricolor */}
-      <header className="context-strip ic-top-strip">
-        <div className="context-left">
-          <span className="ic-kicker">{territoryName} · {effYearA} → {effYearB}</span>
-          <h1 className="territory-title">Comparar Censos ({allYears.join(' · ')})</h1>
-        </div>
+      {/* Cabecera compacta de 1 sola fila: Título a la izquierda + Filtros geográficos a la derecha */}
+      <header className="ic-header-bar">
+        <h1 className="territory-title">Comparar Censos ({allYears.join(' · ')})</h1>
 
-        <div className="inline-stats ic-inline-stats" aria-label="Resumen intercensal de cifras">
-          {kpiCards.map((k) => {
-            const Icon = k.icon;
-            const rel = computeRelPct(k.valA, k.valB);
-            const absD = computeAbsDelta(k.valA, k.valB);
-            const rate = computeCagr(k.valA, k.valB, yearsSpan);
-            const isPersHogar = k.label === 'Pers. / Hogar';
-            const badge = isPersHogar
-              ? absD === null
-                ? 'N/D'
-                : `${absD >= 0 ? '+' : ''}${absD.toFixed(2)}`
-              : fmtNullableRelPct(rel);
-            const positive = (absD ?? 0) >= 0;
-            return (
-              <div
-                key={k.label}
-                className={`stat-inline stat-accent ${k.tone}`}
-                title={`${effYearA}: ${k.fmt(k.valA)} → ${effYearB}: ${k.fmt(k.valB)} · CAGR ${fmtNullableCagr(rate)}`}
-              >
-                <span className="stat-inline-lbl">
-                  <Icon size={14} strokeWidth={2.3} />
-                  <span>{k.label}</span>
-                  <span className={`ic-kpi-delta ${absD === null ? '' : positive ? 'pos' : 'neg'}`}>{badge}</span>
-                </span>
-                <span className="stat-inline-val">{k.fmt(k.valB)}</span>
-              </div>
-            );
-          })}
-        </div>
-      </header>
-      <div className="tricolor-divider" aria-hidden="true" />
-
-      {/* Fila 2: Territorio a la izquierda + Switch de modo al lado de Base → Final */}
-      <div className="ic-toolbar">
         <div className="ic-geo-group">
           <select
             aria-label="Entidad Federal"
@@ -226,41 +153,8 @@ export function IntercensalPanel({ yearA, yearB, onChangeYears, modeToggle }: In
             ))}
           </select>
         </div>
-
-        <div className="ic-period-group">
-          {modeToggle}
-          <label className="ic-period-lbl">
-            <span>Base</span>
-            <select
-              aria-label="Censo base"
-              value={effYearA}
-              onChange={(e) => onChangeYears(e.target.value, effYearB)}
-            >
-              {allYears.map((y) => (
-                <option key={y} value={y} disabled={Number(y) >= Number(effYearB)}>
-                  Censo {y}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="ic-arrow-sep">→</span>
-          <label className="ic-period-lbl">
-            <span>Final</span>
-            <select
-              aria-label="Censo final"
-              value={effYearB}
-              onChange={(e) => onChangeYears(effYearA, e.target.value)}
-            >
-              {allYears.map((y) => (
-                <option key={y} value={y} disabled={Number(y) <= Number(effYearA)}>
-                  Censo {y}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="ic-span-pill">{yearsSpan} años</span>
-        </div>
-      </div>
+      </header>
+      <div className="tricolor-divider" aria-hidden="true" />
 
       {/* Alerta automática de comparabilidad territorial */}
       {missingYears.length > 0 && (
@@ -274,75 +168,49 @@ export function IntercensalPanel({ yearA, yearB, onChangeYears, modeToggle }: In
         </div>
       )}
 
-      {/* Workspace con menú lateral de íconos (tooltip flotante en hover sin desplazar contenido) */}
+      {/* Workspace con menú lateral permanente de solo íconos + vistas lazy-loaded */}
       <div className="ic-workspace">
-        <aside className="ic-rail" role="tablist" aria-label="Vistas intercensales" aria-orientation="vertical">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'flechas'}
-            aria-label="Flechas y Variación"
-            className={`ic-rail-btn${subTab === 'flechas' ? ' active' : ''}`}
-            onClick={() => setSubTab('flechas')}
-          >
-            <TrendingUp size={17} strokeWidth={2.1} />
-            <span className="ic-rail-tip">Flechas y Variación</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'piramide'}
-            aria-label="Pirámides Poblacionales"
-            className={`ic-rail-btn${subTab === 'piramide' ? ' active' : ''}`}
-            onClick={() => setSubTab('piramide')}
-          >
-            <Scale size={17} strokeWidth={2.1} />
-            <span className="ic-rail-tip">Pirámides ({allYears.join('·')})</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'serie'}
-            aria-label={`Serie ${allYears.join('·')}`}
-            className={`ic-rail-btn${subTab === 'serie' ? ' active' : ''}`}
-            onClick={() => setSubTab('serie')}
-          >
-            <Layers size={17} strokeWidth={2.1} />
-            <span className="ic-rail-tip">Serie {allYears.join('·')}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'tabla'}
-            aria-label="Tabla + CAGR"
-            className={`ic-rail-btn${subTab === 'tabla' ? ' active' : ''}`}
-            onClick={() => setSubTab('tabla')}
-          >
-            <Table2 size={17} strokeWidth={2.1} />
-            <span className="ic-rail-tip">Tabla + CAGR</span>
-          </button>
-        </aside>
+        <CompararRail activeView={activeSubTab} allYears={allYears} onSelectView={onSelectView} />
 
         <div className="ic-workspace-main">
-          {subTab === 'flechas' && (
-            <FlechasTab geo={geo} territoryName={territoryName} yearA={effYearA} yearB={effYearB} terByYear={qTer.dataByYear} />
-          )}
-          {subTab === 'piramide' && (
-            <PiramideTab geo={geo} territoryName={territoryName} allYears={allYears} yearA={effYearA} yearB={effYearB} />
-          )}
-          {subTab === 'serie' && (
-            <SerieTab geo={geo} allYears={allYears} terByYear={qTer.dataByYear} />
-          )}
-          {subTab === 'tabla' && (
-            <TablaTab
-              geo={geo}
-              territoryName={territoryName}
-              allYears={allYears}
-              yearA={effYearA}
-              yearB={effYearB}
-              terByYear={qTer.dataByYear}
-            />
-          )}
+          <Suspense fallback={<PageLoading label="Cargando vista comparativa..." />}>
+            {activeSubTab === 'flechas' && (
+              <FlechasTab geo={geo} territoryName={territoryName} allYears={allYears} terByYear={qTer.dataByYear} />
+            )}
+            {activeSubTab === 'piramide' && (
+              <PiramideTab geo={geo} territoryName={territoryName} allYears={allYears} />
+            )}
+            {activeSubTab === 'mapa' && (
+              <MapaCambioTab geo={geo} onChangeGeo={setGeo} allYears={allYears} terByYear={qTer.dataByYear} />
+            )}
+            {activeSubTab === 'educacion' && (
+              <EducacionIntercensalTab geo={geo} territoryName={territoryName} allYears={allYears} />
+            )}
+            {activeSubTab === 'vivienda' && (
+              <ViviendaIntercensalTab geo={geo} territoryName={territoryName} allYears={allYears} />
+            )}
+            {activeSubTab === 'servicios' && (
+              <ServiciosIntercensalTab geo={geo} territoryName={territoryName} allYears={allYears} />
+            )}
+            {activeSubTab === 'hogares' && (
+              <HogaresIntercensalTab geo={geo} territoryName={territoryName} allYears={allYears} />
+            )}
+            {activeSubTab === 'trayectorias' && (
+              <TrayectoriasTab
+                geo={geo}
+                onChangeGeo={setGeo}
+                allYears={allYears}
+                yearB={latestYear}
+                terByYear={qTer.dataByYear}
+              />
+            )}
+            {activeSubTab === 'serie' && (
+              <SerieTab geo={geo} allYears={allYears} terByYear={qTer.dataByYear} />
+            )}
+            {activeSubTab === 'tabla' && (
+              <TablaTab geo={geo} territoryName={territoryName} allYears={allYears} terByYear={qTer.dataByYear} />
+            )}
+          </Suspense>
         </div>
       </div>
     </div>

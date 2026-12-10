@@ -11,6 +11,7 @@ import type { CensusYear } from '../../../config/env';
 import { useMultiCensusTable } from '../../../hooks/useCensusQueries';
 import { computeDemografia, filterRowsByGeo, sumColumns, type DemografiaStats } from '../../../services/data/aggregator';
 import { AGE_LABELS, type GeoFilter, type GeoRowBase } from '../../../services/data/types';
+import { getDefaultYearPair, PeriodPills, type YearPair } from './PeriodPills';
 
 const EMPTY: readonly GeoRowBase[] = [];
 const YEAR_COLORS = ['var(--series-3)', 'var(--series-2)', 'var(--series-0)', 'var(--series-4)'] as const;
@@ -19,20 +20,19 @@ interface PiramideTabProps {
   geo: GeoFilter;
   territoryName: string;
   allYears: readonly CensusYear[];
-  yearA: CensusYear;
-  yearB: CensusYear;
 }
 
 export const PiramideTab = memo(function PiramideTab({
   geo,
   territoryName,
   allYears,
-  yearA,
-  yearB,
 }: PiramideTabProps) {
   const [pyrLayout, setPyrLayout] = useState<'lado' | 'solapada'>('lado');
   const [solapadaMode, setSolapadaMode] = useState<'pct' | 'abs'>('pct');
   const [cardModeByYear, setCardModeByYear] = useState<Record<CensusYear, 'pct' | 'abs'>>({});
+  const [pair, setPair] = useState<YearPair>(() => getDefaultYearPair(allYears));
+  const yearA = pair.a;
+  const yearB = pair.b;
 
   const qDem = useMultiCensusTable('demografia', allYears, true);
 
@@ -165,26 +165,6 @@ export const PiramideTab = memo(function PiramideTab({
       <ChartPanel
         title={`Pirámide Solapada (${allYears.join(' → ')}) · ${territoryName}`}
         allowSvgExport
-        headerRight={
-          <div className="ic-pyr-card-tools">
-            <button
-              type="button"
-              className="btn-pyr-xs"
-              onClick={() => setPyrLayout('lado')}
-              title="Ver las 3 pirámides una al lado de la otra"
-            >
-              <Columns3 size={11} /> {allYears.length} en línea
-            </button>
-            <div className="segmented is-compact" role="tablist" aria-label="Escala de pirámide solapada">
-              <button type="button" className={solapadaMode === 'pct' ? 'active' : ''} onClick={() => setSolapadaMode('pct')}>
-                %
-              </button>
-              <button type="button" className={solapadaMode === 'abs' ? 'active' : ''} onClick={() => setSolapadaMode('abs')}>
-                Abs
-              </button>
-            </div>
-          </div>
-        }
         info={{
           title: 'Pirámide Solapada',
           badge: allYears.join(' → '),
@@ -195,7 +175,7 @@ export const PiramideTab = memo(function PiramideTab({
           summary: 'Superpone las 3 pirámides en orden cronológico fijo (2001 al fondo, 2011 en medio y 2024 arriba) con el valor actual al final de cada barra.',
           steps: [
             { icon: Layers, title: 'Orden de capas', text: '2024 siempre aparece al frente; 2011 y 2001 sobresalen cuando tuvieron mayor peso en esa edad.' },
-            { icon: Scale, title: 'Detalle exacto', text: 'Pasa el cursor sobre cualquier barra para leer las cifras exactas de todos los censos.' },
+            { icon: Scale, title: 'Detalle exacto', text: 'Haz clic en cualquier botón de censo para prender o apagar esa capa.' },
           ],
         }}
         extraTools={
@@ -207,18 +187,39 @@ export const PiramideTab = memo(function PiramideTab({
               </div>
               <p>
                 Se dibuja primero <strong>2001</strong>, encima <strong>2011</strong> y arriba del todo <strong>2024</strong>.
-                Al final de cada barra se muestra la cifra de 2024; al pasar el mouse se despliegan los 3 censos.
+                Al final de cada barra se muestra la cifra del censo superior visible; haz clic en los botones de año para activar o desactivar cada capa.
               </p>
             </div>
           </EduPopover>
         }
       >
+        <div className="ic-pyr-card-tools u-mb-6">
+          <button
+            type="button"
+            className="btn-pyr-xs"
+            onClick={() => setPyrLayout('lado')}
+            title="Ver las 3 pirámides una al lado de la otra"
+          >
+            <Columns3 size={11} /> {allYears.length} en línea
+          </button>
+          <div className="segmented is-compact" role="tablist" aria-label="Escala de pirámide solapada">
+            <button type="button" className={solapadaMode === 'pct' ? 'active' : ''} onClick={() => setSolapadaMode('pct')}>
+              %
+            </button>
+            <button type="button" className={solapadaMode === 'abs' ? 'active' : ''} onClick={() => setSolapadaMode('abs')}>
+              Abs
+            </button>
+          </div>
+        </div>
         <LayeredDiffPyramidChart series={layeredSeries} mode={solapadaMode} />
       </ChartPanel>
 
       <ChartPanel
         title={`Mayores Cambios por Cohorte (${yearA} → ${yearB})`}
         description="Grupos quinquenales que más ganaron y más perdieron peso poblacional"
+        headerRight={
+          <PeriodPills allYears={allYears} value={pair} onChange={setPair} ariaLabel="Período de cambio por cohortes" />
+        }
         info={{
           title: 'Desplazamiento por Cohortes',
           badge: `${yearA} → ${yearB}`,
@@ -231,10 +232,8 @@ export const PiramideTab = memo(function PiramideTab({
             <div className="pyr-shift-head is-pos">Mayor expansión ({yearA} → {yearB})</div>
             {topGrow.map((c) => (
               <div key={`g-${c.label}`} className="pyr-shift-row">
-                <div className="pyr-shift-meta">
-                  <span className="pyr-shift-age">{c.label} años</span>
-                  <span className="pyr-shift-vals mono">{`${c.pA.toFixed(1)}% → ${c.pB.toFixed(1)}%`}</span>
-                </div>
+                <span className="pyr-shift-age">{c.label} años</span>
+                <span className="pyr-shift-vals mono">{`${c.pA.toFixed(1)}% → ${c.pB.toFixed(1)}%`}</span>
                 <div className="pyr-shift-track">
                   <div className="pyr-shift-fill is-pos" style={{ width: `${(Math.abs(c.diff) / maxShiftAbs) * 100}%` }} />
                 </div>
@@ -247,10 +246,8 @@ export const PiramideTab = memo(function PiramideTab({
             <div className="pyr-shift-head is-neg">Mayor contracción ({yearA} → {yearB})</div>
             {topShrink.map((c) => (
               <div key={`s-${c.label}`} className="pyr-shift-row">
-                <div className="pyr-shift-meta">
-                  <span className="pyr-shift-age">{c.label} años</span>
-                  <span className="pyr-shift-vals mono">{`${c.pA.toFixed(1)}% → ${c.pB.toFixed(1)}%`}</span>
-                </div>
+                <span className="pyr-shift-age">{c.label} años</span>
+                <span className="pyr-shift-vals mono">{`${c.pA.toFixed(1)}% → ${c.pB.toFixed(1)}%`}</span>
                 <div className="pyr-shift-track">
                   <div className="pyr-shift-fill is-neg" style={{ width: `${(Math.abs(c.diff) / maxShiftAbs) * 100}%` }} />
                 </div>
@@ -280,25 +277,6 @@ export const PiramideTab = memo(function PiramideTab({
             </div>
           )}
         </div>
-        {demA && demB && (
-          <div className="stat-ledger no-bottom cols-3 u-mt-8">
-            <div className="ledger-item">
-              <span className="ledger-lbl">Edad Mediana</span>
-              <span className="ledger-val ledger-val-sm">{`${demB.edadMediana.toFixed(1)} a.`}</span>
-              <span className="ledger-sub">{`${yearA}: ${demA.edadMediana.toFixed(1)}`}</span>
-            </div>
-            <div className="ledger-item">
-              <span className="ledger-lbl">Envejecimiento</span>
-              <span className="ledger-val ledger-val-sm">{demB.indiceEnvejecimiento.toFixed(1)}</span>
-              <span className="ledger-sub">{`${yearA}: ${demA.indiceEnvejecimiento.toFixed(1)}`}</span>
-            </div>
-            <div className="ledger-item">
-              <span className="ledger-lbl">Dependencia</span>
-              <span className="ledger-val ledger-val-sm">{demB.razonDependencia.toFixed(1)}</span>
-              <span className="ledger-sub">{`${yearA}: ${demA.razonDependencia.toFixed(1)}`}</span>
-            </div>
-          </div>
-        )}
       </ChartPanel>
     </div>
   );

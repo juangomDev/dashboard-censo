@@ -46,7 +46,6 @@ export function useShowHistoricalCensuses(): [boolean, (next: boolean) => void] 
 
 export function useCensusYear() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [showHistorical] = useShowHistoricalCensuses();
   const editions = useCensusCatalog();
 
   const defaultEdition: CensusEdition = useMemo(
@@ -55,15 +54,12 @@ export function useCensusYear() {
   );
   const defaultYear: CensusYear = defaultEdition?.year || DEFAULT_CENSUS_YEAR;
 
-  const visibleEditions: CensusEdition[] = useMemo(
-    () => (showHistorical ? editions : [defaultEdition]),
-    [defaultEdition, editions, showHistorical]
-  );
+  const visibleEditions: CensusEdition[] = editions;
 
   const rawParam = searchParams.get('censo')?.trim() || '';
   const activeEdition: CensusEdition = useMemo(
-    () => (showHistorical && rawParam ? editions.find((e) => e.year === rawParam) : undefined) ?? defaultEdition,
-    [defaultEdition, editions, rawParam, showHistorical]
+    () => (rawParam ? editions.find((e) => e.year === rawParam) : undefined) ?? defaultEdition,
+    [defaultEdition, editions, rawParam]
   );
 
   const censusYear: CensusYear = activeEdition.year;
@@ -91,7 +87,7 @@ export function useCensusYear() {
     visibleEditions,
     defaultYear,
     isHistorical,
-    showHistorical,
+    showHistorical: true,
     setCensusYear,
   };
 }

@@ -406,6 +406,10 @@
   align-items: start;
 }
 
+.ic-workspace.is-single-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .ic-workspace-main {
   min-width: 0;
 }

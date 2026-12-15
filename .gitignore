@@ -1,6 +1,9 @@
 node_modules/
 dist/
+dist-censo2024/
+dist-censo2001_2024/
 .env.local
+.env.*.local
 *.log
 
 .env

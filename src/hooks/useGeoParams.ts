@@ -1,6 +1,7 @@
 import { startTransition, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DEFAULT_CENSUS_YEAR, type CensusEdition, type CensusYear } from '../config/env';
+import { APP_CONFIG, DEFAULT_CENSUS_YEAR, type CensusEdition, type CensusYear } from '../config/env';
+import { resolveActiveEdition } from '../config/censusMode';
 import type { GeoFilter } from '../services/data/types';
 import { useCensusCatalog } from './useCensusQueries';
 
@@ -58,8 +59,8 @@ export function useCensusYear() {
 
   const rawParam = searchParams.get('censo')?.trim() || '';
   const activeEdition: CensusEdition = useMemo(
-    () => (rawParam ? editions.find((e) => e.year === rawParam) : undefined) ?? defaultEdition,
-    [defaultEdition, editions, rawParam]
+    () => resolveActiveEdition(editions, rawParam, APP_CONFIG.censusMode),
+    [editions, rawParam]
   );
 
   const censusYear: CensusYear = activeEdition.year;
@@ -67,6 +68,7 @@ export function useCensusYear() {
 
   const setCensusYear = useCallback(
     (nextYear: CensusYear) => {
+      if (APP_CONFIG.isSingleCensus2024) return;
       startTransition(() => {
         const params = new URLSearchParams(searchParams);
         if (nextYear === defaultYear) {

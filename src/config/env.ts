@@ -1,4 +1,7 @@
+import { parseCensusMode, type CensusMode } from './censusMode';
+
 export type CensusYear = string;
+export type { CensusMode };
 
 export interface CensusEdition {
   year: CensusYear;
@@ -10,6 +13,11 @@ export interface CensusEdition {
 }
 
 export const DEFAULT_CENSUS_YEAR: CensusYear = '2024';
+
+const IS_SINGLE_2024_BUILD = import.meta.env.VITE_CENSUS_MODE === 'single-2024';
+const CENSUS_MODE: CensusMode = IS_SINGLE_2024_BUILD
+  ? 'single-2024'
+  : parseCensusMode(import.meta.env.VITE_CENSUS_MODE);
 
 export type CensusTableKey =
   | 'territorio'
@@ -47,52 +55,60 @@ const TABLES_2024: Record<CensusTableKey, string> = {
   hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_HOGARES_EQUIPAMIENTO || 'aDbD8vjeoG'),
 };
 
-const TABLES_2011: Record<CensusTableKey, string> = {
-  territorio: extractShortCode(import.meta.env.VITE_TABLE_2011_TERRITORIO || 'WN5iDGMEzz'),
-  demografia: extractShortCode(import.meta.env.VITE_TABLE_2011_DEMOGRAFIA || 'HuAaY4F2Uo'),
-  educacion: extractShortCode(import.meta.env.VITE_TABLE_2011_EDUCACION || 'VuSvWfxY4w'),
-  viviendaFisica: extractShortCode(import.meta.env.VITE_TABLE_2011_VIVIENDA_FISICA || '1TsEFfo43W'),
-  viviendaServicios: extractShortCode(import.meta.env.VITE_TABLE_2011_VIVIENDA_SERVICIOS || 'UYb1tEmmBs'),
-  hogaresEstructura: extractShortCode(import.meta.env.VITE_TABLE_2011_HOGARES_ESTRUCTURA || 'wf5RvQHksV'),
-  hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2011_HOGARES_EQUIPAMIENTO || 'jama6DYNNG'),
+const EDITION_2024: CensusEdition = {
+  year: '2024',
+  shortLabel: 'Censo 2024',
+  fullLabel: 'Censo Básico 2024',
+  sourceLabel: 'Fuente: INE · Censo Básico 2024',
+  isDefault: true,
+  tables: TABLES_2024,
 };
 
-const TABLES_2001: Record<CensusTableKey, string> = {
-  territorio: extractShortCode(import.meta.env.VITE_TABLE_2001_TERRITORIO || 'pgoydmdweY'),
-  demografia: extractShortCode(import.meta.env.VITE_TABLE_2001_DEMOGRAFIA || 'RfqNRjg98o'),
-  educacion: extractShortCode(import.meta.env.VITE_TABLE_2001_EDUCACION || 'yCp1b3bDnh'),
-  viviendaFisica: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_FISICA || 'o19yyC1qMJ'),
-  viviendaServicios: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_SERVICIOS || 'hhWTbYJg8U'),
-  hogaresEstructura: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_ESTRUCTURA || 'uHCqweWBUJ'),
-  hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_EQUIPAMIENTO || '3oBTG99QrM'),
-};
+const TABLES_BY_YEAR: Record<CensusYear, Record<CensusTableKey, string>> = IS_SINGLE_2024_BUILD
+  ? { '2024': TABLES_2024 }
+  : {
+      '2024': TABLES_2024,
+      '2011': {
+        territorio: extractShortCode(import.meta.env.VITE_TABLE_2011_TERRITORIO || 'WN5iDGMEzz'),
+        demografia: extractShortCode(import.meta.env.VITE_TABLE_2011_DEMOGRAFIA || 'HuAaY4F2Uo'),
+        educacion: extractShortCode(import.meta.env.VITE_TABLE_2011_EDUCACION || 'VuSvWfxY4w'),
+        viviendaFisica: extractShortCode(import.meta.env.VITE_TABLE_2011_VIVIENDA_FISICA || '1TsEFfo43W'),
+        viviendaServicios: extractShortCode(import.meta.env.VITE_TABLE_2011_VIVIENDA_SERVICIOS || 'UYb1tEmmBs'),
+        hogaresEstructura: extractShortCode(import.meta.env.VITE_TABLE_2011_HOGARES_ESTRUCTURA || 'wf5RvQHksV'),
+        hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2011_HOGARES_EQUIPAMIENTO || 'jama6DYNNG'),
+      },
+      '2001': {
+        territorio: extractShortCode(import.meta.env.VITE_TABLE_2001_TERRITORIO || 'pgoydmdweY'),
+        demografia: extractShortCode(import.meta.env.VITE_TABLE_2001_DEMOGRAFIA || 'RfqNRjg98o'),
+        educacion: extractShortCode(import.meta.env.VITE_TABLE_2001_EDUCACION || 'yCp1b3bDnh'),
+        viviendaFisica: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_FISICA || 'o19yyC1qMJ'),
+        viviendaServicios: extractShortCode(import.meta.env.VITE_TABLE_2001_VIVIENDA_SERVICIOS || 'hhWTbYJg8U'),
+        hogaresEstructura: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_ESTRUCTURA || 'uHCqweWBUJ'),
+        hogaresEquipamiento: extractShortCode(import.meta.env.VITE_TABLE_2001_HOGARES_EQUIPAMIENTO || '3oBTG99QrM'),
+      },
+    };
 
-export const FALLBACK_CENSUS_EDITIONS: readonly CensusEdition[] = [
-  {
-    year: '2024',
-    shortLabel: 'Censo 2024',
-    fullLabel: 'Censo Básico 2024',
-    sourceLabel: 'Fuente: INE · Censo Básico 2024',
-    isDefault: true,
-    tables: TABLES_2024,
-  },
-  {
-    year: '2011',
-    shortLabel: 'Censo 2011',
-    fullLabel: 'XIV Censo Nacional 2011',
-    sourceLabel: 'Fuente: INE · XIV Censo Nacional 2011',
-    isDefault: false,
-    tables: TABLES_2011,
-  },
-  {
-    year: '2001',
-    shortLabel: 'Censo 2001',
-    fullLabel: 'XIII Censo Nacional 2001',
-    sourceLabel: 'Fuente: INE · XIII Censo Nacional 2001',
-    isDefault: false,
-    tables: TABLES_2001,
-  },
-];
+export const FALLBACK_CENSUS_EDITIONS: readonly CensusEdition[] = IS_SINGLE_2024_BUILD
+  ? [EDITION_2024]
+  : [
+      EDITION_2024,
+      {
+        year: '2011',
+        shortLabel: 'Censo 2011',
+        fullLabel: 'XIV Censo Nacional 2011',
+        sourceLabel: 'Fuente: INE · XIV Censo Nacional 2011',
+        isDefault: false,
+        tables: TABLES_BY_YEAR['2011'],
+      },
+      {
+        year: '2001',
+        shortLabel: 'Censo 2001',
+        fullLabel: 'XIII Censo Nacional 2001',
+        sourceLabel: 'Fuente: INE · XIII Censo Nacional 2001',
+        isDefault: false,
+        tables: TABLES_BY_YEAR['2001'],
+      },
+    ];
 
 export const APP_CONFIG = {
   basePath: normalizeBasePath(import.meta.env.VITE_BASE_PATH),
@@ -103,11 +119,11 @@ export const APP_CONFIG = {
   bannerRightUrl: (import.meta.env.VITE_BANNER_RIGHT_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/NTvCaFDEAr').trim(),
   watermarkUrl: (import.meta.env.VITE_WATERMARK_URL || 'http://divulgacion.ine.gob.ve/api/v1/i/CvLpgTgBVE').trim(),
   requireAuth: String(import.meta.env.VITE_REQUIRE_AUTH || 'false').toLowerCase() === 'true',
-  censusCatalogTable: extractShortCode(import.meta.env.VITE_TABLE_CENSUS_CATALOG || 'cnZSYQjE6H'),
+  censusMode: CENSUS_MODE,
+  isSingleCensus2024: IS_SINGLE_2024_BUILD,
+  censusCatalogTable: IS_SINGLE_2024_BUILD
+    ? ''
+    : extractShortCode(import.meta.env.VITE_TABLE_CENSUS_CATALOG || 'cnZSYQjE6H'),
   tables: TABLES_2024,
-  tablesByYear: {
-    '2024': TABLES_2024,
-    '2011': TABLES_2011,
-    '2001': TABLES_2001,
-  } as Record<CensusYear, Record<CensusTableKey, string>>,
+  tablesByYear: TABLES_BY_YEAR,
 } as const;

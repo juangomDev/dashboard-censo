@@ -5,10 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:2024": "vite --mode censo2024",
+    "dev:2001-2024": "vite --mode censo2001_2024",
     "build": "tsc --noEmit && vite build",
+    "build:2024": "tsc --noEmit && vite build --mode censo2024",
+    "build:2001-2024": "tsc --noEmit && vite build --mode censo2001_2024",
+    "build:all": "tsc --noEmit && vite build --mode censo2024 && vite build --mode censo2001_2024",
     "preview": "vite preview",
+    "preview:2024": "vite preview --mode censo2024",
+    "preview:2001-2024": "vite preview --mode censo2001_2024",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/pages/comparar/logic/compararMetrics.test.ts"
+    "test": "node --test --experimental-strip-types src/config/censusMode.test.ts src/pages/comparar/logic/compararMetrics.test.ts"
   },
   "dependencies": {
     "@react-pdf/renderer": "^4.9.2",

@@ -44,7 +44,9 @@ export function App() {
 
   const runAuthProbe = useCallback(async () => {
     setAuthState({ kind: 'checking' });
-    const editions = await fetchCensusCatalog().catch(() => null);
+    const editions = APP_CONFIG.isSingleCensus2024
+      ? null
+      : await fetchCensusCatalog().catch(() => null);
     const defaultEd = editions?.find((e) => e.isDefault) ?? editions?.[0];
     const targetShortCode = defaultEd?.tables.territorio || APP_CONFIG.tables.territorio;
     const result = await probeDefaultCensusAuth(targetShortCode);

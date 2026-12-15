@@ -7,14 +7,21 @@ import { ChartPanel, PageError, PageLoading } from '../../components/charts/Char
 import { EduPopover } from '../../components/charts/EduPopover';
 import { RadarChart } from '../../components/charts/SvgCharts';
 import { APP_CONFIG } from '../../config/env';
+import {
+  canCompareCensusesForMode,
+  resolveCompareMode,
+  shouldShowCensusSelector,
+} from '../../config/censusMode';
 import { CensusYearToggle } from '../../components/layout/CensusYearToggle';
 import { PdfPreviewModal, type PdfPreviewPayload } from '../../pdf/shared/PdfPreviewModal';
 import { CompararRail, type CompararView, type IntercensalSubTab } from './components/CompararRail';
 import { sortEditionsChrono } from '../../services/data/intercensal';
 
-const IntercensalPanel = lazy(() =>
-  import('./IntercensalPanel').then((m) => ({ default: m.IntercensalPanel }))
-);
+const IS_SINGLE_2024 = import.meta.env.VITE_CENSUS_MODE === 'single-2024';
+
+const IntercensalPanel = IS_SINGLE_2024
+  ? null
+  : lazy(() => import('./IntercensalPanel').then((m) => ({ default: m.IntercensalPanel })));
 import { useCensusCatalog, useCensusTable } from '../../hooks/useCensusQueries';
 import {
   computeDemografia,
@@ -64,9 +71,13 @@ export default function CompararPage() {
   const editions = useCensusCatalog();
   const chronoYears = useMemo(() => sortEditionsChrono(editions).map((e) => e.year), [editions]);
 
-  const canCompareCensuses = chronoYears.length >= 2;
-  const cmpMode: 'territorios' | 'censos' =
-    canCompareCensuses && searchParams.get('cmpMode') === 'censos' ? 'censos' : 'territorios';
+  const canCompareCensuses =
+    !IS_SINGLE_2024 && canCompareCensusesForMode(APP_CONFIG.censusMode, chronoYears.length);
+  const showCensusToggle =
+    !IS_SINGLE_2024 && shouldShowCensusSelector(APP_CONFIG.censusMode, editions.length);
+  const cmpMode: 'territorios' | 'censos' = IS_SINGLE_2024
+    ? 'territorios'
+    : resolveCompareMode(APP_CONFIG.censusMode, chronoYears.length, searchParams.get('cmpMode'));
   const rawTab = searchParams.get('tab') as IntercensalSubTab | null;
   const activeSubTab: IntercensalSubTab = rawTab && VALID_SUBTABS.has(rawTab) ? rawTab : 'flechas';
 
@@ -170,7 +181,7 @@ export default function CompararPage() {
   const A = useMemo(() => (loadTerritorios && !isLoading ? summarize(cmpA) : null), [loadTerritorios, isLoading, summarize, cmpA]);
   const B = useMemo(() => (loadTerritorios && !isLoading ? summarize(cmpB) : null), [loadTerritorios, isLoading, summarize, cmpB]);
 
-  if (cmpMode === 'censos') {
+  if (cmpMode === 'censos' && IntercensalPanel) {
     return (
       <Suspense fallback={<PageLoading label="Cargando comparador intercensal..." />}>
         <IntercensalPanel
@@ -354,19 +365,21 @@ export default function CompararPage() {
     <div className="stack">
       <div className="territory-title-row cmp-mode-header">
         <h1 className="territory-title">Comparar Territorios</h1>
-        <div className="cmp-header-controls">
-          <CensusYearToggle
-            prefetchTables={[
-              'territorio',
-              'demografia',
-              'educacion',
-              'viviendaFisica',
-              'viviendaServicios',
-              'hogaresEstructura',
-              'hogaresEquipamiento',
-            ]}
-          />
-        </div>
+        {showCensusToggle && (
+          <div className="cmp-header-controls">
+            <CensusYearToggle
+              prefetchTables={[
+                'territorio',
+                'demografia',
+                'educacion',
+                'viviendaFisica',
+                'viviendaServicios',
+                'hogaresEstructura',
+                'hogaresEquipamiento',
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       <div className="cmp-pickers">
@@ -387,8 +400,10 @@ export default function CompararPage() {
         {renderPicker('B', cmpB, setCmpB, B.label)}
       </div>
 
-      <div className="ic-workspace">
-        <CompararRail activeView="territorios" allYears={chronoYears} onSelectView={handleSelectView} />
+      <div className={`ic-workspace${canCompareCensuses ? '' : ' is-single-view'}`}>
+        {canCompareCensuses && (
+          <CompararRail activeView="territorios" allYears={chronoYears} onSelectView={handleSelectView} />
+        )}
 
         <div className="ic-workspace-main">
           <div className="grid-asymmetric grid-stretch">

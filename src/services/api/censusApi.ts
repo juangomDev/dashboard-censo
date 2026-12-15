@@ -7,6 +7,7 @@ import {
   type CensusTableKey,
   type CensusYear,
 } from '../../config/env';
+import { filterEditionsForMode } from '../../config/censusMode';
 import { clearSession, getAccessToken, refreshBovedaSession } from '../auth/sessionStore';
 import type { GeoRowBase } from '../data/types';
 
@@ -42,6 +43,8 @@ function parseBoolFlag(raw: unknown, defaultVal: boolean): boolean {
 }
 
 export async function fetchCensusCatalog(): Promise<CensusEdition[]> {
+  if (APP_CONFIG.isSingleCensus2024) return [...FALLBACK_CENSUS_EDITIONS];
+
   const catalogCode = APP_CONFIG.censusCatalogTable;
   if (!catalogCode) return [...FALLBACK_CENSUS_EDITIONS];
 
@@ -98,11 +101,12 @@ export async function fetchCensusCatalog(): Promise<CensusEdition[]> {
     });
   }
 
-  if (editions.length === 0) return [...FALLBACK_CENSUS_EDITIONS];
-  if (!editions.some((e) => e.isDefault)) {
-    editions[0] = { ...editions[0], isDefault: true };
+  const scoped = filterEditionsForMode(editions, APP_CONFIG.censusMode);
+  if (scoped.length === 0) return [...FALLBACK_CENSUS_EDITIONS];
+  if (!scoped.some((e) => e.isDefault)) {
+    scoped[0] = { ...scoped[0], isDefault: true };
   }
-  return editions;
+  return scoped;
 }
 
 export type AuthProbeResult =

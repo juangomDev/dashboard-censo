@@ -15,14 +15,17 @@ const FALLBACK_EDITIONS_STABLE = FALLBACK_CENSUS_EDITIONS as CensusEdition[];
 
 export function useCensusCatalog(): CensusEdition[] {
   const { data } = useQuery({
-    queryKey: ['census-catalog', APP_CONFIG.censusCatalogTable],
+    queryKey: ['census-catalog', APP_CONFIG.censusMode, APP_CONFIG.censusCatalogTable],
     queryFn: fetchCensusCatalog,
     placeholderData: () => FALLBACK_EDITIONS_STABLE,
     staleTime: 1000 * 60,
     gcTime: 1000 * 60 * 30,
     retry: 1,
-    enabled: Boolean(APP_CONFIG.censusCatalogTable),
+    enabled: !APP_CONFIG.isSingleCensus2024 && Boolean(APP_CONFIG.censusCatalogTable),
   });
+  if (APP_CONFIG.isSingleCensus2024) {
+    return FALLBACK_EDITIONS_STABLE;
+  }
   return data && data.length > 0 ? data : FALLBACK_EDITIONS_STABLE;
 }
 

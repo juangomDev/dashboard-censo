@@ -1,4 +1,5 @@
-import type { CensusTableKey } from '../../config/env';
+import { APP_CONFIG, type CensusTableKey } from '../../config/env';
+import { shouldShowCensusSelector } from '../../config/censusMode';
 import { usePrefetchCensusYear } from '../../hooks/useCensusQueries';
 import { useCensusYear } from '../../hooks/useGeoParams';
 
@@ -13,6 +14,10 @@ export function CensusYearToggle({
 }: CensusYearToggleProps) {
   const { censusYear, censusMeta, visibleEditions, isHistorical, setCensusYear } = useCensusYear();
   const prefetchYear = usePrefetchCensusYear();
+
+  if (!shouldShowCensusSelector(APP_CONFIG.censusMode, visibleEditions.length)) {
+    return null;
+  }
 
   const handlePrefetchOthers = () => {
     for (const ed of visibleEditions) {
